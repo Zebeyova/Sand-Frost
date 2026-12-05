@@ -56,7 +56,6 @@ namespace Editor.BK
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("spawnGroundProbeHeight"), new GUIContent("Ground Probe Height"));
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("spawnGroundClearance"), new GUIContent("Ground Clearance"));
             }
-            EditorGUILayout.HelpBox("出生点请放在常驻游戏场景中。角色会等到脚下的地面碰撞加载完成后再移动；未指定出生点时使用世界原点的 X/Z", MessageType.Info);
             EditorGUILayout.EndVertical();
 
             // Lighting Foldout

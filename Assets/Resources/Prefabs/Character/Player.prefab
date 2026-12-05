@@ -413,6 +413,8 @@ MonoBehaviour:
   footprintWidth: 0.18
   footprintLength: 0.3
   stepDistance: 0.35
+  minFootInterval: 0.12
+  groundContactTolerance: 0.12
   strength: 0.8
 --- !u!95 &6525374022408046475 stripped
 Animator:

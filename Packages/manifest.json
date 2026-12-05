@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.cyanilux.shadergraph-variables": "git@github.com:Cyanilux/ShaderGraphVariables.git",
     "com.tripo3d.unitybridge": "file:E:/GameAssets/Tripo3d_Unity_Bridge",
     "com.unity.ai.navigation": "2.0.16",
     "com.unity.cinemachine": "2.10.7",
@@ -12,6 +13,7 @@
     "com.unity.render-pipelines.universal": "17.3.0",
     "com.unity.test-framework": "1.6.0",
     "com.unity.ugui": "2.0.0",
+    "com.unity.visualeffectgraph": "17.3.0",
     "com.unity.visualscripting": "1.9.13",
     "com.unity.modules.accessibility": "1.0.0",
     "com.unity.modules.adaptiveperformance": "1.0.0",

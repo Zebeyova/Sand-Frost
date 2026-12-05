@@ -89,3 +89,4 @@ Material:
     - _GroundColor: {r: 0.5943396, g: 0.5109235, b: 0.39622638, a: 1}
     - _SkyTint: {r: 0.67817724, g: 0.7527866, b: 0.8490566, a: 1}
   m_BuildTextureStacks: []
+  m_AllowLocking: 1

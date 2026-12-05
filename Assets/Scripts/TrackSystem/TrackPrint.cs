@@ -28,13 +28,13 @@ namespace Assets.Scripts.TrackSystem
         {
             if (leftFoot != null) _lastLeft = leftFoot.position;
             if (rightFoot != null) _lastRight = rightFoot.position;
-            if (SandTileManager.Instance != null) SandTileManager.Instance.SetPlayer(transform);
+            if (PatchManager.Instance != null) PatchManager.Instance.SetPlayer(transform);
         }
 
         private void Update()
         {
-            if (SandTileManager.Instance == null) return;
-            SandTileManager.Instance.SetPlayer(transform);
+            if (PatchManager.Instance == null) return;
+            PatchManager.Instance.SetPlayer(transform);
 
             CheckFoot(leftFoot, ref _lastLeft, ref _lastLeftStampTime);
             CheckFoot(rightFoot, ref _lastRight, ref _lastRightStampTime);
@@ -53,7 +53,7 @@ namespace Assets.Scripts.TrackSystem
             if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, raycastDistance, layer, QueryTriggerInteraction.Ignore)) return;
             if (hit.distance > raycastHeight + groundContactTolerance) return;
 
-            SandTileManager.Instance.AddFootprint(hit.point, foot.forward, hit.normal, footprintWidth, footprintLength, strength);
+            PatchManager.Instance.AddFootprint(hit.point, foot.forward, hit.normal, footprintWidth, footprintLength, strength);
 
             lastPosition = current;
             lastStampTime = Time.time;

@@ -54,34 +54,11 @@ namespace WorldStreamer2
                 offsetVector = new Vector3(terrain.terrainData.size.x, 0, terrain.terrainData.size.z) * 0.5f;
 
 
-                group = new CullingGroup();
-                group.targetCamera = Camera.main;
-
                 heightSphereNumber = 2 * (int)(terrain.terrainData.size.y / (float)sphereSize);
                 heightSphereNumber = Mathf.Max(1, heightSphereNumber);
                 offsetVectorUp = new Vector3(0, sphereSize * 0.5f, 0);
 
-                for (int i = 0; i < heightSphereNumber; i++)
-                {
-
-                    spheres[i] = new BoundingSphere(transform.position + offsetVector + i * offsetVectorUp, sphereSize);
-
-                }
-
-
-                group.SetBoundingSpheres(spheres);
-                group.SetBoundingSphereCount(heightSphereNumber);
-
-                group.onStateChanged = StateChangedMethod;
-
-
-                group.SetBoundingDistances(new float[] { renderingDistance });
-
-                mainCamera = Camera.main;
-                group.SetDistanceReferencePoint(Camera.main.transform);
-
-
-                Invoke("CheckVisibility", 0.1f);
+                InitializeCullingGroup();
 
 
 
@@ -90,6 +67,32 @@ namespace WorldStreamer2
                 Debug.LogError("TerrainCullingSystem: no terrain on game object " + gameObject.name);
 
 
+        }
+
+        private void OnEnable()
+        {
+            if (terrain != null && group == null && heightSphereNumber > 0)
+                InitializeCullingGroup();
+        }
+
+        private void InitializeCullingGroup()
+        {
+            group = new CullingGroup();
+            mainCamera = Camera.main;
+            group.targetCamera = mainCamera;
+
+            for (int i = 0; i < heightSphereNumber; i++)
+                spheres[i] = new BoundingSphere(transform.position + offsetVector + i * offsetVectorUp, sphereSize);
+
+            group.SetBoundingSpheres(spheres);
+            group.SetBoundingSphereCount(heightSphereNumber);
+            group.onStateChanged = StateChangedMethod;
+            group.SetBoundingDistances(new[] { renderingDistance });
+
+            if (mainCamera != null)
+                group.SetDistanceReferencePoint(mainCamera.transform);
+
+            Invoke(nameof(CheckVisibility), 0.1f);
         }
 
         void OnDrawGizmosSelected()
@@ -109,10 +112,14 @@ namespace WorldStreamer2
         /// </summary>
         void CheckVisibility()
         {
+            if (terrain == null || group == null) return;
 
-            bool visible = false;
+            // A missing main camera can happen while the runtime camera is being replaced.
+            // Keep terrain rendered during that transition so only its collider remains visible.
+            bool visible = mainCamera == null;
             for (int i = 0; i < heightSphereNumber; i++)
             {
+                if (visible) break;
                 if (group.IsVisible(i))
                 {
                     visible = true;
@@ -120,13 +127,7 @@ namespace WorldStreamer2
                 }
             }
 
-            if (!visible)
-            {
-
-                terrain.drawHeightmap = false;
-                //if (disableTrees)
-                terrain.drawTreesAndFoliage = false;
-            }
+            SetTerrainVisibility(visible);
 
         }
 
@@ -135,16 +136,22 @@ namespace WorldStreamer2
         /// </summary>
         public void Update()
         {
+            if (group == null) return;
 
             for (int i = 0; i < heightSphereNumber; i++)
             {
                 spheres[i] = new BoundingSphere(transform.position + offsetVector + i * offsetVectorUp, sphereSize);
             }
 
-            if (mainCamera != Camera.main)
+            Camera currentCamera = Camera.main;
+            if (mainCamera != currentCamera)
             {
-                mainCamera = Camera.main;
-                group.SetDistanceReferencePoint(Camera.main.transform);
+                mainCamera = currentCamera;
+                group.targetCamera = mainCamera;
+                if (mainCamera != null)
+                    group.SetDistanceReferencePoint(mainCamera.transform);
+
+                CheckVisibility();
             }
 
         }
@@ -155,10 +162,12 @@ namespace WorldStreamer2
         /// <param name="evt">Evt.</param>
         private void StateChangedMethod(CullingGroupEvent evt)
         {
+            if (terrain == null || group == null) return;
 
-            bool visible = false;
+            bool visible = mainCamera == null;
             for (int i = 0; i < heightSphereNumber; i++)
             {
+                if (visible) break;
                 if (group.IsVisible(i))
                 {
                     visible = true;
@@ -166,22 +175,13 @@ namespace WorldStreamer2
                 }
             }
 
-            if (visible)
-            {
+            SetTerrainVisibility(visible);
+        }
 
-                terrain.drawHeightmap = true;
-                //if (disableTrees)
-                terrain.drawTreesAndFoliage = true;
-
-            }
-            else
-            {
-
-                terrain.drawHeightmap = false;
-                //if (disableTrees)
-                terrain.drawTreesAndFoliage = false;
-
-            }
+        private void SetTerrainVisibility(bool visible)
+        {
+            terrain.drawHeightmap = visible;
+            terrain.drawTreesAndFoliage = visible;
 
         }
 
@@ -190,6 +190,9 @@ namespace WorldStreamer2
         /// </summary>
         void OnDisable()
         {
+            if (terrain != null)
+                SetTerrainVisibility(true);
+
             if (group != null)
             {
                 group.Dispose();

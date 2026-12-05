@@ -2,6 +2,8 @@
 using UnityEngine;
 using System.Collections;
 using Character;
+using Assets.Scripts.TrackSystem;
+using WorldStreamer2;
 
 namespace Base
 {
@@ -9,14 +11,11 @@ namespace Base
     public class EnvironmentManager : MonoBehaviour
     {
         [Header("Player Spawn")]
-        [Tooltip("Optional spawn marker. Without one, use the world origin and find the ground there.")]
         public Transform playerSpawnPoint;
         public bool waitForSpawnGround = true;
-        [Tooltip("Layers containing solid ground. The terrain currently uses Default.")]
         public LayerMask spawnGroundLayers = 1;
         [Min(1f)] public float spawnGroundProbeHeight = 2000f;
         [Min(0.01f)] public float spawnGroundClearance = 0.1f;
-
         public Light directionalLight;
 
         public Gradient sunColorGradient;
@@ -31,22 +30,21 @@ namespace Base
         public bool overrideCloudColor = true;
         public bool overrideAmbientColor = true;
 
-        [Header("Base Wind")] [Tooltip("Base wind animate the trunks")] [Range(0f, 5f)]
+        [Header("Base Wind")]
+        [Range(0f, 5f)]
         public float baseWindPower = 3f;
-        [Tooltip("Base wind animate the trunks")]
         public float baseWindSpeed = 1f;
 
-        [Header("Wind Burst")] [Tooltip("Bursts are managed by a moving World-Space noise that multiply the base wind speed and power")] [Range(0f, 10f)]
+        [Header("Wind Burst")]
+        [Range(0f, 10f)]
         public float burstsPower = 0.5f;
-        [Tooltip("Speed of the Bursts noise")] public float burstsSpeed = 5f;
-        [Tooltip("Size of the Bursts noise in Word-Space")]
+        public float burstsSpeed = 5f;
         public float burstsScale = 10f;
 
-        [Header("Micro Wind")] [Tooltip("Micro wind animate the leaves")] [Range(0f, 1f)]
+        [Header("Micro Wind")]
+        [Range(0f, 1f)]
         public float microPower = 0.1f;
-        [Tooltip("Micro wind animate the leaves")]
         public float microSpeed = 1f;
-        [Tooltip("Micro wind animate the leaves")]
         public float microFrequency = 3f;
 
         [Space(10)] public float renderDistance = 30f;
@@ -59,14 +57,15 @@ namespace Base
         private Mesh _quadMesh;
         private Matrix4x4[] _matrices;
 
-        [Space(10)] [Tooltip("Material for the clouds")]
+        [Space(10)]
         public Material cloudsMaterial;
         private bool _hasIssuedMaterialWarning;
 
         private Camera _mainCam;
-        private GameObject _runtimePlayer;
-        private GameObject _runtimeFollowCamera;
-        private bool _disabledMainCamera;
+        private GameObject _player;
+        private bool _disabledMainCam;
+        private GameObject _loadingTarget;
+        private Streamer[] _streamers;
 
         void Awake()
         {
@@ -77,13 +76,58 @@ namespace Base
 
         private void Start()
         {
-            // Keep environment previews in Edit Mode, but only create gameplay objects in Play Mode.
             if (!Application.isPlaying) return;
+            StartCoroutine(LoadWorld());
+        }
 
-            // Disable the preview camera before the player's Awake resolves its gameplay camera.
+        private IEnumerator LoadWorld()
+        {
+            Vector3 spawnPosition = playerSpawnPoint != null ? playerSpawnPoint.position : Vector3.zero;
+            _loadingTarget = new GameObject("SceneLoadingTarget");
+            _loadingTarget.transform.position = spawnPosition;
+            _streamers = FindObjectsByType<Streamer>(FindObjectsSortMode.None);
+            foreach (Streamer streamer in _streamers)
+                streamer.player = _loadingTarget.transform;
+
+            yield return null;
+            foreach (Streamer streamer in _streamers)
+                if (streamer.streamerActive && streamer.sceneCollectionManagers != null &&
+                    streamer.sceneCollectionManagers.Count > 0) streamer.CheckPositionTiles();
+
+            float warningTime = Time.realtimeSinceStartup + 30f;
+            bool warned = false;
+            while (!AreWorldScenesReady(_streamers))
+            {
+                if (!warned && Time.realtimeSinceStartup >= warningTime)
+                {
+                    Debug.LogWarning("[WorldManager] 仍在等待场景分块加载和定位，尚未创建沙地 Mesh 和角色。", this);
+                    warned = true;
+                }
+                yield return null;
+            }
+
+            Physics.SyncTransforms();
+            PatchManager sand = PatchManager.Instance;
+            if (sand != null)
+            {
+                if (!sand.isActiveAndEnabled || !sand.IsConfigured)
+                {
+                    Debug.LogError("[WorldManager] 沙地管理器未启用或 Mesh 配置不完整，停止创建角色。", this);
+                    yield break;
+                }
+
+                sand.SetPlayer(_loadingTarget.transform);
+                yield return sand.PreloadAround(_loadingTarget.transform.position);
+                if (!sand.IsReadyForFootprints)
+                {
+                    Debug.LogError("[WorldManager] 沙地 Mesh 预加载未完成，停止创建角色。", this);
+                    yield break;
+                }
+            }
+
             if (_mainCam != null)
             {
-                _disabledMainCamera = _mainCam.gameObject.activeSelf;
+                _disabledMainCam = _mainCam.gameObject.activeSelf;
                 _mainCam.gameObject.SetActive(false);
             }
 
@@ -92,7 +136,39 @@ namespace Base
             {
                 CleanupRuntimePlayer();
                 Debug.LogError("[WorldManager] 玩家初始化失败");
+                yield break;
             }
+
+            foreach (Streamer streamer in _streamers)
+                if (streamer != null) streamer.player = _player.transform;
+            if (sand != null) sand.SetPlayer(_player.transform);
+            Destroy(_loadingTarget);
+            _loadingTarget = null;
+            GlobalMessage.Instance.Publish(new GetGameObject(_player));
+        }
+
+        private static bool AreWorldScenesReady(Streamer[] streamers)
+        {
+            foreach (Streamer streamer in streamers)
+            {
+                if (streamer == null || !streamer.isActiveAndEnabled || !streamer.streamerActive ||
+                    streamer.sceneCollectionManagers == null || streamer.sceneCollectionManagers.Count == 0) continue;
+
+                if (!streamer.initialized || streamer.LoadingProgress < 1f) return false;
+
+                foreach (SceneCollectionManager collection in streamer.sceneCollectionManagers)
+                {
+                    if (collection == null || !collection.active) continue;
+                    if (collection.currentlySceneLoading > 0) return false;
+
+                    foreach (SceneSplit split in collection.loadedScenes)
+                        if (!split.loadingFinished || split.sceneGo == null ||
+                            !split.scene.IsValid() || !split.scene.isLoaded) return false;
+                }
+            }
+
+            StreamerLoadingManager loading = Streamer.loadingManager;
+            return loading == null || (loading.ScenesToLoadCount == 0 && loading.AsyncOperationsCount == 0);
         }
 
         private bool CreatePlayer()
@@ -101,7 +177,7 @@ namespace Base
             Quaternion spawnRotation = playerSpawnPoint != null
                 ? Quaternion.Euler(0f, playerSpawnPoint.eulerAngles.y, 0f)
                 : Quaternion.identity;
-            GameObject player = _runtimePlayer = PrefabManager.Instantiate(
+            GameObject player = _player = PrefabManager.Instantiate(
                 PrefabManager.Player_Unpack, spawnPosition, spawnRotation);
             if (player == null) return false;
 
@@ -113,7 +189,6 @@ namespace Base
             bool controllerWasEnabled = controller.enabled;
             if (waitForSpawnGround)
             {
-                // The tagged player stays present so World Streamer can load around its spawn position.
                 movement.enabled = false;
                 controller.enabled = false;
             }
@@ -121,10 +196,7 @@ namespace Base
             Transform followTarget = FindCameraTarget(player.transform);
             if (followTarget == null) return false;
 
-            GameObject cameraGo = _runtimeFollowCamera = PrefabManager.Instantiate(PrefabManager.PlayerFollowCamera);
-            if (cameraGo == null) return false;
-
-            var virtualCamera = cameraGo.GetComponentInChildren<CinemachineVirtualCameraBase>(true);
+            var virtualCamera = player.GetComponentInChildren<CinemachineVirtualCameraBase>(true);
             if (virtualCamera == null) return false;
 
             virtualCamera.Follow = followTarget;
@@ -143,19 +215,18 @@ namespace Base
             bool warned = false;
             var pollDelay = new WaitForSecondsRealtime(0.1f);
 
-            while (_runtimePlayer != null && movement != null && controller != null)
+            while (_player != null && movement != null && controller != null)
             {
                 float probeHeight = Mathf.Max(1f, spawnGroundProbeHeight);
                 Vector3 origin = controller.transform.position + Vector3.up * probeHeight;
                 if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, probeHeight * 2f,
                         spawnGroundLayers, QueryTriggerInteraction.Ignore) &&
-                    !hit.transform.IsChildOf(_runtimePlayer.transform))
+                    !hit.transform.IsChildOf(_player.transform))
                 {
-                    // Player_Unpack contains an offset child controller: align its feet, not the wrapper pivot.
-                    float feetY = controller.transform.TransformPoint(controller.center).y -
-                                  controller.height * Mathf.Abs(controller.transform.lossyScale.y) * 0.5f;
-                    _runtimePlayer.transform.position += Vector3.up *
-                        (hit.point.y + Mathf.Max(0.01f, spawnGroundClearance) - feetY);
+                    float feetY =
+                    controller.transform.TransformPoint(controller.center).y - controller.height * Mathf.Abs(controller.transform.lossyScale.y) * 0.5f;
+                    _player.transform.position += Vector3.up * (hit.point.y + Mathf.Max(0.01f, spawnGroundClearance) - feetY);
+
                     Physics.SyncTransforms();
                     controller.enabled = controllerWasEnabled;
                     movement.enabled = movementWasEnabled;
@@ -174,27 +245,25 @@ namespace Base
 
         private void OnDestroy()
         {
-            // Unity itself tears down Play Mode objects when leaving Play Mode.
             if (Application.isPlaying) CleanupRuntimePlayer();
         }
 
         private void CleanupRuntimePlayer()
         {
             StopAllCoroutines();
-            PrefabManager.Destroy(_runtimeFollowCamera);
-            PrefabManager.Destroy(_runtimePlayer);
-            _runtimeFollowCamera = null;
-            _runtimePlayer = null;
-            if (_disabledMainCamera && _mainCam != null)
+            PrefabManager.Destroy(_player);
+            PrefabManager.Destroy(_loadingTarget);
+            _player = null;
+            _loadingTarget = null;
+            if (_disabledMainCam && _mainCam != null)
                 _mainCam.gameObject.SetActive(true);
-            _disabledMainCamera = false;
+            _disabledMainCam = false;
         }
 
         private static Transform FindCameraTarget(Transform root)
         {
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
-                if (child.CompareTag("CinemachineTarget"))
-                    return child;
+                if (child.CompareTag("CinemachineTarget")) return child;
             return null;
         }
 
@@ -233,7 +302,6 @@ namespace Base
             {
                 if (_hasIssuedMaterialWarning) return;
 
-                print("The assigned material in the Cloud material slot of the EnvironmentManager isn't supported.");
                 _hasIssuedMaterialWarning = true;
                 return;
             }
