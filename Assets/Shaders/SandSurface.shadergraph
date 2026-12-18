@@ -26,12 +26,6 @@
         },
         {
             "m_Id": "b04da93c0d2c4b3ebc10ce878791f84a"
-        },
-        {
-            "m_Id": "19ff20ac452a4b3a84e0c01ea55c2f90"
-        },
-        {
-            "m_Id": "14e0c8dbb50243afb6e3f62ca5a75ae8"
         }
     ],
     "m_Keywords": [],
@@ -1231,39 +1225,6 @@
 }
 
 {
-    "m_SGVersion": 1,
-    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector3ShaderProperty",
-    "m_ObjectId": "14e0c8dbb50243afb6e3f62ca5a75ae8",
-    "m_Guid": {
-        "m_GuidSerialized": "d92c00c4-e231-4af0-b73a-1aeaf58626a2"
-    },
-    "promotedFromAssetID": "",
-    "promotedFromCategoryName": "",
-    "promotedOrdering": -1,
-    "m_Name": "PatchCenter",
-    "m_DefaultRefNameVersion": 1,
-    "m_RefNameGeneratedByDisplayName": "PatchCenter",
-    "m_DefaultReferenceName": "_PatchCenter",
-    "m_OverrideReferenceName": "",
-    "m_GeneratePropertyBlock": true,
-    "m_UseCustomSlotLabel": false,
-    "m_CustomSlotLabel": "",
-    "m_DismissedVersion": 0,
-    "m_Precision": 0,
-    "overrideHLSLDeclaration": false,
-    "hlslDeclarationOverride": 0,
-    "m_Hidden": false,
-    "m_PerRendererData": false,
-    "m_customAttributes": [],
-    "m_Value": {
-        "x": 0.0,
-        "y": 0.0,
-        "z": 0.0,
-        "w": 0.0
-    }
-}
-
-{
     "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.DynamicValueMaterialSlot",
     "m_ObjectId": "150abd54dcc04f05b5ea18c94aed8f1f",
@@ -1413,50 +1374,6 @@
     "m_ShaderOutputName": "Out",
     "m_StageCapability": 3,
     "m_BareResource": false
-}
-
-{
-    "m_SGVersion": 1,
-    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
-    "m_ObjectId": "19ff20ac452a4b3a84e0c01ea55c2f90",
-    "m_Guid": {
-        "m_GuidSerialized": "46ece142-0f38-42c5-a5b9-c6e4dea45c48"
-    },
-    "promotedFromAssetID": "",
-    "promotedFromCategoryName": "",
-    "promotedOrdering": -1,
-    "m_Name": "PatchSize",
-    "m_DefaultRefNameVersion": 1,
-    "m_RefNameGeneratedByDisplayName": "PatchSize",
-    "m_DefaultReferenceName": "_PatchSize",
-    "m_OverrideReferenceName": "",
-    "m_GeneratePropertyBlock": true,
-    "m_UseCustomSlotLabel": false,
-    "m_CustomSlotLabel": "",
-    "m_DismissedVersion": 0,
-    "m_Precision": 0,
-    "overrideHLSLDeclaration": false,
-    "hlslDeclarationOverride": 0,
-    "m_Hidden": false,
-    "m_PerRendererData": false,
-    "m_customAttributes": [],
-    "m_Value": 16.0,
-    "m_FloatType": 0,
-    "m_LiteralFloatMode": false,
-    "m_RangeValues": {
-        "x": 0.0,
-        "y": 1.0
-    },
-    "m_SliderType": 0,
-    "m_SliderPower": 3.0,
-    "m_EnumType": 0,
-    "m_CSharpEnumString": "",
-    "m_EnumNames": [
-        "Default"
-    ],
-    "m_EnumValues": [
-        0
-    ]
 }
 
 {
@@ -1834,7 +1751,7 @@
     "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
     "m_ObjectId": "27bdd8d8204a4267b59b8bf64aeec4cf",
     "m_Id": 0,
-    "m_DisplayName": "FootStepDepth",
+    "m_DisplayName": "TrackDepth",
     "m_SlotType": 1,
     "m_Hidden": false,
     "m_ShaderOutputName": "Out",
@@ -4494,6 +4411,9 @@
             "m_Id": "4cb28ec420924a31828ba1b17dc24573"
         },
         {
+            "m_Id": "be3f495824514ee8a779c63baba4eb6b"
+        },
+        {
             "m_Id": "d8b46a7058554fc581cbee7a1b4ca093"
         },
         {
@@ -4504,15 +4424,6 @@
         },
         {
             "m_Id": "6b27a433fc854508b00ed39bb80ce71b"
-        },
-        {
-            "m_Id": "be3f495824514ee8a779c63baba4eb6b"
-        },
-        {
-            "m_Id": "19ff20ac452a4b3a84e0c01ea55c2f90"
-        },
-        {
-            "m_Id": "14e0c8dbb50243afb6e3f62ca5a75ae8"
         },
         {
             "m_Id": "b04da93c0d2c4b3ebc10ce878791f84a"
@@ -4976,10 +4887,10 @@
     "promotedFromAssetID": "",
     "promotedFromCategoryName": "",
     "promotedOrdering": -1,
-    "m_Name": "FootStepDepth",
+    "m_Name": "TrackDepth",
     "m_DefaultRefNameVersion": 1,
-    "m_RefNameGeneratedByDisplayName": "FootStepDepth",
-    "m_DefaultReferenceName": "_FootStepDepth",
+    "m_RefNameGeneratedByDisplayName": "TrackDepth",
+    "m_DefaultReferenceName": "_TrackDepth",
     "m_OverrideReferenceName": "",
     "m_GeneratePropertyBlock": true,
     "m_UseCustomSlotLabel": false,

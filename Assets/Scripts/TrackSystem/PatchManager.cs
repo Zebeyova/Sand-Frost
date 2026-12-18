@@ -19,6 +19,7 @@ namespace Assets.Scripts.TrackSystem
         [Header("Surface")]
         public Shader sandSurfaceShader;
         public Shader snowSurfaceShader;
+        public Shader footprintBrushShader;
         public LayerMask groundMask;
 
         [Header("Displacement")]
@@ -36,15 +37,33 @@ namespace Assets.Scripts.TrackSystem
         [Header("PreLoad")]
         [Min(0)] public int preloadRadius = 1;
         [Min(1)] public int patchesPerFrame = 1;
+        [Min(1)] public int meshRowsPerFrame = 8;
+
+        private struct PendingFootprint
+        {
+            public Vector2Int Coordinate;
+            public Vector3 Position;
+            public Vector3 Forward;
+            public Vector3 SurfaceNormal;
+            public float Width;
+            public float Length;
+            public float Strength;
+        }
 
         private readonly Queue<Vector2Int> _pendingPatches = new();
         private readonly HashSet<Vector2Int> _pendingPatchSet = new();
+        private readonly HashSet<Vector2Int> _initializingPatchSet = new();
+        private readonly List<PendingFootprint> _pendingFootprints = new(128);
         private Vector2Int _queuedCenter;
         private bool _hasQueuedCenter;
 
         private readonly Dictionary<Vector2Int, Patch> _patches = new();
+        private readonly Stack<Patch> _patchPool = new();
         private Transform _player;
+        private Terrain[] _terrainSnapshot = Array.Empty<Terrain>();
+        private float _nextTerrainRefreshTime;
         private bool _readyForFootprints;
+        private bool _isProcessingPendingPatches;
 
         public bool IsConfigured => patchSize > 0f && sandSurfaceShader != null && maxActivePatches > 0;
         public bool IsReadyForFootprints => _readyForFootprints;
@@ -75,6 +94,7 @@ namespace Assets.Scripts.TrackSystem
                 yield return null;
             }
 
+            RefreshTerrainSnapshot();
             Vector2Int center = WorldToPatchCoordinate(worldPosition);
             _queuedCenter = center;
             int createdThisFrame = 0;
@@ -90,7 +110,10 @@ namespace Assets.Scripts.TrackSystem
                         if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) != ring) continue;
 
                         Vector2Int coordinate = new(center.x + x, center.y + z);
-                        if (GetOrCreatePatch(coordinate) == null) yield break;
+                        if (!_patches.ContainsKey(coordinate))
+                            yield return InitializePatch(coordinate);
+
+                        if (!_patches.ContainsKey(coordinate)) yield break;
 
                         created++;
                         createdThisFrame++;
@@ -115,28 +138,24 @@ namespace Assets.Scripts.TrackSystem
             }
 
             Instance = this;
+            RefreshTerrainSnapshot();
         }
 
         void Update()
         {
+            if (Time.realtimeSinceStartup >= _nextTerrainRefreshTime)
+                RefreshTerrainSnapshot();
+
             if (!_readyForFootprints) return;
 
             QueuePatchesAroundPlayer();
-
-            int created = 0;
-            int batchSize = Mathf.Max(1, patchesPerFrame);
-            while (created < batchSize && _pendingPatches.Count > 0)
-            {
-                var coordinate = _pendingPatches.Dequeue();
-                _pendingPatchSet.Remove(coordinate);
-                GetOrCreatePatch(coordinate);
-                created++;
-            }
+            if (!_isProcessingPendingPatches && _pendingPatches.Count > 0)
+                StartCoroutine(ProcessPendingPatches());
         }
 
         private bool HasGroundAt(Vector3 worldPosition)
         {
-            foreach (Terrain terrain in Terrain.activeTerrains)
+            foreach (Terrain terrain in _terrainSnapshot)
             {
                 if (terrain == null || terrain.terrainData == null) continue;
 
@@ -161,6 +180,7 @@ namespace Assets.Scripts.TrackSystem
 
             _queuedCenter = center;
             _hasQueuedCenter = true;
+            RefreshTerrainSnapshot();
             _pendingPatches.Clear();
             _pendingPatchSet.Clear();
 
@@ -174,20 +194,36 @@ namespace Assets.Scripts.TrackSystem
 
                         Vector2Int coordinate = new(center.x + x, center.y + z);
 
-                        if (_patches.ContainsKey(coordinate) || !_pendingPatchSet.Add(coordinate)) continue;
-                        _pendingPatches.Enqueue(coordinate);
+                        QueuePatch(coordinate);
                     }
                 }
             }
+
+            for (int i = 0; i < _pendingFootprints.Count; i++)
+                QueuePatch(_pendingFootprints[i].Coordinate);
         }
 
 
         public void AddFootprint(Vector3 position, Vector3 forward, Vector3 surfaceNormal, float width, float length, float strength)
         {
-            Patch patch = GetOrCreatePatch(WorldToPatchCoordinate(position));
+            Vector2Int coordinate = WorldToPatchCoordinate(position);
+            if (_patches.TryGetValue(coordinate, out Patch patch) && patch != null && patch.IsInitialized)
+            {
+                patch.AddFootTrack(position, forward, surfaceNormal, width, length, strength, footprintBrushShader);
+                return;
+            }
 
-            if (patch == null) return;
-            patch.AddFootTrack(position, forward, surfaceNormal, width, length, strength);
+            _pendingFootprints.Add(new PendingFootprint
+            {
+                Coordinate = coordinate,
+                Position = position,
+                Forward = forward,
+                SurfaceNormal = surfaceNormal,
+                Width = width,
+                Length = length,
+                Strength = strength
+            });
+            QueuePatch(coordinate);
         }
 
         private Vector2Int WorldToPatchCoordinate(Vector3 worldPosition)
@@ -196,24 +232,133 @@ namespace Assets.Scripts.TrackSystem
             return new Vector2Int(Mathf.FloorToInt(localPosition.x / patchSize), Mathf.FloorToInt(localPosition.z / patchSize));
         }
 
-        private Patch GetOrCreatePatch(Vector2Int coordinate)//todo: 使用对象池复用地块，优化性能开销
+        private void QueuePatch(Vector2Int coordinate)
         {
-            if (sandSurfaceShader == null) return null;
-            if (_patches.TryGetValue(coordinate, out Patch sandPatch)) return sandPatch;
+            if (sandSurfaceShader == null || _patches.ContainsKey(coordinate) ||
+                _initializingPatchSet.Contains(coordinate) || !_pendingPatchSet.Add(coordinate))
+                return;
+
+            _pendingPatches.Enqueue(coordinate);
+        }
+
+        private IEnumerator ProcessPendingPatches()
+        {
+            _isProcessingPendingPatches = true;
+            try
+            {
+                int initialized = 0;
+                int batchSize = Mathf.Max(1, patchesPerFrame);
+                while (_pendingPatches.Count > 0 && initialized < batchSize)
+                {
+                    Vector2Int coordinate = _pendingPatches.Dequeue();
+                    _pendingPatchSet.Remove(coordinate);
+                    if (_patches.ContainsKey(coordinate) || _initializingPatchSet.Contains(coordinate))
+                        continue;
+
+                    yield return InitializePatch(coordinate);
+                    initialized++;
+                }
+            }
+            finally
+            {
+                _isProcessingPendingPatches = false;
+            }
+        }
+
+        private IEnumerator InitializePatch(Vector2Int coordinate)
+        {
+            if (sandSurfaceShader == null || _patches.ContainsKey(coordinate) ||
+                !_initializingPatchSet.Add(coordinate))
+                yield break;
+
             if (_patches.Count >= maxActivePatches) RemoveFarthestPatch();
 
-            GameObject go = new($"SandPatch_{coordinate.x}_{coordinate.y}");
+            Patch patch;
+            GameObject go;
+            if (_patchPool.Count > 0)
+            {
+                patch = _patchPool.Pop();
+                go = patch.gameObject;
+            }
+            else
+            {
+                go = new GameObject();
+                patch = go.AddComponent<Patch>();
+            }
+
+            go.SetActive(false);
             go.transform.SetParent(transform, false);
             go.transform.SetLocalPositionAndRotation(new(coordinate.x * patchSize, 0f, coordinate.y * patchSize), Quaternion.identity);
             go.transform.localScale = Vector3.one;
 
-            Patch patch = go.AddComponent<Patch>();
             float maxDepression = Mathf.Max(0f, thickness - 0.002f);
             float effectiveDepression = Mathf.Min(depressionHeight, maxDepression);
-            patch.Initialize(coordinate, patchSize, meshResolution, texResolution, snowSurfaceShader, groundMask, surfaceOffset, thickness, effectiveDepression, ridgeHeight, ridgeStrength);
+            bool initialized = false;
+            try
+            {
+                yield return patch.Initialize(
+                    patchSize,
+                    meshResolution,
+                    texResolution,
+                    snowSurfaceShader,
+                    groundMask,
+                    _terrainSnapshot,
+                    surfaceOffset,
+                    thickness,
+                    effectiveDepression,
+                    ridgeHeight,
+                    meshRowsPerFrame);
 
-            _patches.Add(coordinate, patch);
-            return patch;
+                if (patch == null) yield break;
+
+                go.SetActive(true);
+                _patches.Add(coordinate, patch);
+                FlushPendingFootprints(coordinate, patch);
+                initialized = true;
+            }
+            finally
+            {
+                _initializingPatchSet.Remove(coordinate);
+                if (!initialized && patch != null)
+                {
+                    patch.gameObject.SetActive(false);
+                    _patchPool.Push(patch);
+                }
+            }
+        }
+
+        private void RefreshTerrainSnapshot()
+        {
+            _terrainSnapshot = Terrain.activeTerrains;
+            _nextTerrainRefreshTime = Time.realtimeSinceStartup + 0.5f;
+        }
+
+        private void FlushPendingFootprints(Vector2Int coordinate, Patch patch)
+        {
+            int writeIndex = 0;
+            int count = _pendingFootprints.Count;
+            for (int readIndex = 0; readIndex < count; readIndex++)
+            {
+                PendingFootprint footprint = _pendingFootprints[readIndex];
+                if (footprint.Coordinate == coordinate)
+                {
+                    patch.AddFootTrack(
+                        footprint.Position,
+                        footprint.Forward,
+                        footprint.SurfaceNormal,
+                        footprint.Width,
+                        footprint.Length,
+                        footprint.Strength,
+                        footprintBrushShader);
+                }
+                else
+                {
+                    _pendingFootprints[writeIndex++] = footprint;
+                }
+            }
+
+            if (writeIndex < count)
+                _pendingFootprints.RemoveRange(writeIndex, count - writeIndex);
         }
 
         private void RemoveFarthestPatch()
@@ -237,7 +382,10 @@ namespace Assets.Scripts.TrackSystem
             }
 
             if (!_patches.Remove(farthest, out Patch patch)) return;
-            if (patch != null) Destroy(patch.gameObject);
+            if (patch == null) return;
+
+            patch.gameObject.SetActive(false);
+            _patchPool.Push(patch);
         }
 
         private void OnDestroy()

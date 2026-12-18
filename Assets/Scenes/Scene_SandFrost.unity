@@ -163,7 +163,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f671b3b722df48479c1fbaa4da63d2d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Base.CameraManager
-  footprintBrushMaterial: {fileID: 2100000, guid: d45196cda0c740e08ae2de7920f8af8f, type: 2}
   footprintBrushLayer: 7
 --- !u!1001 &82620412
 PrefabInstance:
@@ -276,6 +275,8 @@ MonoBehaviour:
   meshResolution: 128
   texResolution: 512
   sandSurfaceShader: {fileID: -6465566751694194690, guid: e9cb9ab6d0b87bb48b54de7d2f39735c, type: 3}
+  snowSurfaceShader: {fileID: -6465566751694194690, guid: 6c4793f8580e6b94f9d81c6d82fc11ba, type: 3}
+  footprintBrushShader: {fileID: 4800000, guid: 539e8f8bb4a34e4099bf2b74d44fa8c7, type: 3}
   groundMask:
     serializedVersion: 2
     m_Bits: 65
@@ -284,9 +285,10 @@ MonoBehaviour:
   ridgeStrength: 0.8
   fadeHalfLife: 20
   fadeInterval: 0.1
-  maxActivePatches: 9
+  maxActivePatches: 24
   preloadRadius: 1
   patchesPerFrame: 1
+  meshRowsPerFrame: 8
 --- !u!1 &500507251
 GameObject:
   m_ObjectHideFlags: 0

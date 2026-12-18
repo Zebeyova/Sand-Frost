@@ -1,4 +1,5 @@
 ﻿using Base;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -36,23 +37,17 @@ namespace Character
 
         [Header("Player")]
         public float MoveSpeed = 2.0f;
-
         public float SprintSpeed = 5.335f;
-
         [Range(0.0f, 0.3f)]
         public float RotationSmoothTime = 0.12f;
-
         public float SpeedChangeRate = 10.0f;
-
         public AudioClip LandingAudioClip;
         public AudioClip[] FootstepAudioClips;
         [Range(0, 1)]
         public float FootstepAudioVolume = 0.5f;
-
         [Space(10)]
         public float JumpHeight = 1.2f;
         public float Gravity = -15.0f;
-
         [Space(10)]
         public float JumpTimeout = 0.50f;
         public float FallTimeout = 0.15f;
@@ -71,18 +66,14 @@ namespace Character
         public bool LockCameraPosition;
         private ThirdPersonAnimationPlayer _animationPlayer;
         private float _cinemachineTargetPitch;
-
-        // cinemachine
         private float _cinemachineTargetYaw;
         private CharacterController _controller;
         private float _fallTimeoutDelta;
         private PlayerInputs _input;
         private float _jumpTakeoffVelocity;
-
         // timeout deltatime
         private float _jumpTimeoutDelta;
         private GameObject _mainCamera;
-
 #if ENABLE_INPUT_SYSTEM
         private PlayerInput _playerInput;
 #endif
@@ -90,7 +81,6 @@ namespace Character
 
         // player
         private float _speed;
-
         private bool _started;
         private float _targetRotation;
         private readonly float _terminalVelocity = 53.0f;
@@ -128,11 +118,8 @@ namespace Character
             _input = GetComponent<PlayerInputs>();
 #if ENABLE_INPUT_SYSTEM
             _playerInput = GetComponent<PlayerInput>();
-#else
-			Debug.LogError( "Starter Assets package is missing dependencies. Please use Tools/Starter Assets/Reinstall Dependencies to fix it");
 #endif
 
-            // reset our timeouts on start
             _jumpTimeoutDelta = JumpTimeout;
             _fallTimeoutDelta = FallTimeout;
             _started = true;
@@ -186,10 +173,7 @@ namespace Character
 
             if (CharacterAnimator == null) return;
             if (IdleAnimation == null || WalkAnimation == null || RunAnimation == null || JumpAnimation == null)
-            {
-                Debug.LogWarning("[ThirdPersonController] Assign Idle, Walk, Run and Jump animation clips to enable code driven animation.", this);
                 return;
-            }
 
             _animationPlayer = new ThirdPersonAnimationPlayer(CharacterAnimator,
                 IdleAnimation, WalkAnimation, RunAnimation, JumpAnimation, FallAnimation,
@@ -217,8 +201,9 @@ namespace Character
         private void GroundedCheck()
         {
             var spherePosition = new Vector3(transform.position.x, transform.position.y - GroundedOffset, transform.position.z);
-            Grounded = _verticalVelocity <= 0f && Physics.CheckSphere(
-                spherePosition, GroundedRadius, GroundLayers, QueryTriggerInteraction.Ignore);
+            Grounded = _verticalVelocity <= 0f && Physics.CheckSphere(spherePosition, GroundedRadius, GroundLayers, QueryTriggerInteraction.Ignore);
+
+            GlobalMessage.Instance.Publish(new GetObjInGround(this.GameObject(), Grounded));
         }
 
         private void CameraRotation()
@@ -250,22 +235,17 @@ namespace Character
             float speedOffset = 0.1f;
             if (currentHorizontalSpeed < targetSpeed - speedOffset || currentHorizontalSpeed > targetSpeed + speedOffset)
             {
-                _speed = Mathf.Lerp(currentHorizontalSpeed, targetSpeed,
-                    Time.deltaTime * SpeedChangeRate);
-
+                _speed = Mathf.Lerp(currentHorizontalSpeed, targetSpeed, Time.deltaTime * SpeedChangeRate);
                 _speed = Mathf.Round(_speed * 1000f) / 1000f;
             }
-            else
-                _speed = targetSpeed;
+            else _speed = targetSpeed;
 
             Vector3 inputDirection = new Vector3(_input.move.x, 0.0f, _input.move.y).normalized;
-
             if (_input.move != Vector2.zero)
             {
                 _targetRotation = Mathf.Atan2(inputDirection.x, inputDirection.z) * Mathf.Rad2Deg +
-                                  (_mainCamera != null ? _mainCamera.transform.eulerAngles.y : 0f);
-                float rotation = Mathf.SmoothDampAngle(transform.eulerAngles.y, _targetRotation, ref _rotationVelocity,
-                    RotationSmoothTime);
+                 (_mainCamera != null ? _mainCamera.transform.eulerAngles.y : 0f);
+                float rotation = Mathf.SmoothDampAngle(transform.eulerAngles.y, _targetRotation, ref _rotationVelocity, RotationSmoothTime);
 
                 transform.rotation = Quaternion.Euler(0.0f, rotation, 0.0f);
             }
@@ -316,28 +296,25 @@ namespace Character
             return Mathf.Clamp(lfAngle, lfMin, lfMax);
         }
 
-        private void OnFootstep(AnimationEvent animationEvent)
-        {
-            if (animationEvent.animatorClipInfo.weight > 0.5f)
-                if (FootstepAudioClips is { Length: > 0 })
-                {
-                    int index = Random.Range(0, FootstepAudioClips.Length);
-                    AudioSource.PlayClipAtPoint(FootstepAudioClips[index], transform.TransformPoint(_controller.center),
-                        FootstepAudioVolume);
-                }
-        }
+        // private void OnFootstep(AnimationEvent animationEvent)
+        // {
+        //     if (animationEvent.animatorClipInfo.weight > 0.5f)
+        //         if (FootstepAudioClips is { Length: > 0 })
+        //         {
+        //             int index = Random.Range(0, FootstepAudioClips.Length);
+        //             AudioSource.PlayClipAtPoint(FootstepAudioClips[index], transform.TransformPoint(_controller.center), FootstepAudioVolume);
+        //         }
+        // }
 
-        private void OnLand(AnimationEvent animationEvent)
-        {
-            if (animationEvent.animatorClipInfo.weight > 0.5f)
-                PlayLandingAudio();
-        }
+        // private void OnLand(AnimationEvent animationEvent)
+        // {
+        //     if (animationEvent.animatorClipInfo.weight > 0.5f) PlayLandingAudio();
+        // }
 
         private void PlayLandingAudio()
         {
             if (LandingAudioClip)
-                AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center),
-                    FootstepAudioVolume);
+                AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume);
         }
     }
 }

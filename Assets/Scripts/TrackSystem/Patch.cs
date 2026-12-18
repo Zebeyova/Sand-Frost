@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System.Collections;
 using Base;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -8,19 +8,11 @@ namespace Assets.Scripts.TrackSystem
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class Patch : MonoBehaviour
     {
-        private const string FootStepTex = "_TrackRT";
-        private const string FootStepDepth = "_FootStepDepth";
-        private const string RidgeHeight = "_RidgeHeight";
-        private const string PatchSize = "_PatchSize";
-        private const string PatchCenter = "_PatchCenter";
-
         private float _patchSize;
         private float _surfaceOffset;
         private float _thickness;
         private float _footStepDepth;
         private float _ridgeHeight;
-        private float _ridgeStrength;
-
         private LayerMask _groundMask;
         private Mesh _mesh;
         private MeshRenderer _meshRenderer;
@@ -28,79 +20,88 @@ namespace Assets.Scripts.TrackSystem
         private RenderTexture[] _buffers;
         private int _readIndex;
         private Vector3 _lastPosition;
+        private Vector3[] _vertices;
+        private Vector3[] _normals;
+        private Vector2[] _uvs;
+        private int[] _triangles;
+        private Vector3[] _heightData;
+        private Vector3[] _normalData;
+        private bool _isInitialized;
+        public bool IsInitialized => _isInitialized;
 
-        public void Initialize(Vector2Int coordinate, float patchSize, int meshResolution, int textureResolution, Shader surfaceShader, LayerMask groundMask, float surfaceOffset, float thickness, float depressionDepth, float ridgeHeight, float ridgeStrength)
+        public IEnumerator Initialize(float patchSize, int meshResolution, int textureResolution, Shader surfaceShader, LayerMask groundMask, Terrain[] terrains, float surfaceOffset, float thickness, float depressionDepth, float ridgeHeight, int rowsPerFrame)
         {
+            _isInitialized = false;
             _patchSize = patchSize;
             _groundMask = groundMask;
             _surfaceOffset = Mathf.Max(0f, surfaceOffset);
             _thickness = Mathf.Max(0f, thickness);
             _footStepDepth = Mathf.Max(0f, depressionDepth);
             _ridgeHeight = Mathf.Max(0f, ridgeHeight);
-            _ridgeStrength = ridgeStrength;
+            _lastPosition = default;
+            gameObject.name = "SandPatch";
 
             _meshRenderer = GetComponent<MeshRenderer>();
+            _meshRenderer.enabled = false;
             _meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
             _meshRenderer.receiveShadows = true;
 
-            _mesh = new Mesh
+            if (_mesh == null)
             {
-                name = $"SandPatchMesh_{coordinate.x}_{coordinate.y}",
-                indexFormat = IndexFormat.UInt32
-            };
+                _mesh = new Mesh();
+            }
+            _mesh.name = "SandPatchMesh";
+            _mesh.indexFormat = IndexFormat.UInt32;
             _mesh.MarkDynamic();
 
             MeshFilter meshFilter = GetComponent<MeshFilter>();
             meshFilter.sharedMesh = _mesh;
 
-            _surfaceMaterial = new Material(surfaceShader)
+            if (_surfaceMaterial == null || _surfaceMaterial.shader != surfaceShader)
             {
-                name = $"SandSurface_{coordinate.x}_{coordinate.y}"
-            };
-
-            // 告诉 Shader 当前 patch 的尺寸和世界空间中心。
-            if (_surfaceMaterial.HasProperty(PatchSize))
-                _surfaceMaterial.SetFloat(PatchSize, _patchSize);
-
-            Vector3 patchCenter = transform.TransformPoint(
-                new Vector3(_patchSize * 0.5f, 0f, _patchSize * 0.5f));
-
-            if (_surfaceMaterial.HasProperty(PatchCenter))
-            {
-                _surfaceMaterial.SetVector(
-                    PatchCenter,
-                    new Vector4(patchCenter.x, patchCenter.y, patchCenter.z, 0f));
+                if (_surfaceMaterial != null)
+                    Destroy(_surfaceMaterial);
+                _surfaceMaterial = new Material(surfaceShader);
             }
 
-            BuildGridMesh(meshResolution);
-            CreateRenderTextures(textureResolution);
-            ClearRenderTextures();
+            _surfaceMaterial.name = "SandSurface";
 
-            if (_surfaceMaterial.HasProperty(FootStepDepth))
-                _surfaceMaterial.SetFloat(FootStepDepth, _footStepDepth);
-
-            if (_surfaceMaterial.HasProperty(RidgeHeight))
-                _surfaceMaterial.SetFloat(RidgeHeight, _ridgeHeight);
+            yield return BuildGridMesh(meshResolution, rowsPerFrame, terrains);
+            yield return CreateRenderTextures(textureResolution);
+            yield return ClearRenderTextures();
 
             _meshRenderer.sharedMaterial = _surfaceMaterial;
+            SnowSurfaceController.SetTexSize(_surfaceMaterial, patchSize);
             BindCurrentTexture();
+            _isInitialized = true;
+            _meshRenderer.enabled = true;
         }
 
-        private void BuildGridMesh(int resolution)
+        private IEnumerator BuildGridMesh(int resolution, int rowsPerFrame, Terrain[] terrains)
         {
             resolution = Mathf.Max(2, resolution);
+            rowsPerFrame = Mathf.Max(1, rowsPerFrame);
 
             int rowSize = resolution + 1;
             int verticesPerLayer = rowSize * rowSize;
             int vertexCount = verticesPerLayer * 2;
 
-            List<Vector3> vertices = new List<Vector3>(vertexCount);
-            List<Vector3> normals = new List<Vector3>(vertexCount);
-            List<Vector2> uvs = new List<Vector2>(vertexCount);
-            List<int> triangles = new List<int>(resolution * resolution * 12);
+            if (_heightData == null || _heightData.Length != verticesPerLayer)
+            {
+                _heightData = new Vector3[verticesPerLayer];
+                _normalData = new Vector3[verticesPerLayer];
+            }
 
-            Vector3[] heightData = new Vector3[verticesPerLayer];
-            Vector3[] normalData = new Vector3[verticesPerLayer];
+            if (_vertices == null || _vertices.Length != vertexCount)
+            {
+                _vertices = new Vector3[vertexCount];
+                _normals = new Vector3[vertexCount];
+                _uvs = new Vector2[vertexCount];
+                _triangles = new int[resolution * resolution * 12];
+            }
+
+            Vector3 minBounds = new(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            Vector3 maxBounds = new(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
 
             for (int z = 0; z <= resolution; z++)
             {
@@ -113,96 +114,79 @@ namespace Assets.Scripts.TrackSystem
                     Vector3 samplePosition = transform.TransformPoint(localPosition);
                     samplePosition.y = 10000f;
 
-                    TrySampleSurface(samplePosition, out float surfaceHeight, out Vector3 surfaceNormal);
+                    TrySampleSurface(samplePosition, terrains, out float surfaceHeight, out Vector3 surfaceNormal);
 
                     int index = z * rowSize + x;
-                    heightData[index] = new Vector3(samplePosition.x, surfaceHeight, samplePosition.z);
-                    normalData[index] = surfaceNormal.normalized;
+                    _heightData[index] = new Vector3(samplePosition.x, surfaceHeight, samplePosition.z);
+                    _normalData[index] = surfaceNormal.normalized;
+                    Vector3 sampledWorldPosition = _heightData[index];
+                    Vector3 topPosition = new(sampledWorldPosition.x, sampledWorldPosition.y + _surfaceOffset, sampledWorldPosition.z);
+                    Vector3 bottomPosition = new(sampledWorldPosition.x, sampledWorldPosition.y - _thickness, sampledWorldPosition.z);
+                    int bottomIndex = index + verticesPerLayer;
+
+                    Vector3 localTopPosition = transform.InverseTransformPoint(topPosition);
+                    Vector3 localBottomPosition = transform.InverseTransformPoint(bottomPosition);
+                    _vertices[index] = localTopPosition;
+                    _vertices[bottomIndex] = localBottomPosition;
+                    _normals[index] = transform.InverseTransformDirection(_normalData[index]).normalized;
+                    _normals[bottomIndex] = transform.InverseTransformDirection(-_normalData[index]).normalized;
+                    Vector2 uv = new(x / (float)resolution, z / (float)resolution);
+                    _uvs[index] = uv;
+                    _uvs[bottomIndex] = uv;
+
+                    minBounds = Vector3.Min(minBounds, Vector3.Min(localTopPosition, localBottomPosition));
+                    maxBounds = Vector3.Max(maxBounds, Vector3.Max(localTopPosition, localBottomPosition));
                 }
-            }
 
-            for (int layer = 0; layer < 2; layer++)
-            {
-                for (int i = 0; i < verticesPerLayer; i++)
+                if (z < resolution)
                 {
-                    Vector3 sampledWorldPosition = heightData[i];
+                    for (int x = 0; x < resolution; x++)
+                    {
+                        int a = z * rowSize + x;
+                        int b = a + 1;
+                        int c = a + rowSize;
+                        int d = c + 1;
+                        int a2 = a + verticesPerLayer;
+                        int b2 = b + verticesPerLayer;
+                        int d2 = d + verticesPerLayer;
+                        int triangleIndex = (z * resolution + x) * 12;
 
-                    float yOffset = layer == 0
-                        ? _surfaceOffset
-                        : -_thickness;
-
-                    Vector3 finalWorldPosition = new Vector3(
-                        sampledWorldPosition.x,
-                        sampledWorldPosition.y + yOffset,
-                        sampledWorldPosition.z);
-
-                    vertices.Add(transform.InverseTransformPoint(finalWorldPosition));
-
-                    Vector3 normal = normalData[i];
-                    if (layer == 1)
-                        normal = -normal;
-
-                    normals.Add(
-                        transform.InverseTransformDirection(normal).normalized);
-
-                    int x = i % rowSize;
-                    int z = i / rowSize;
-
-                    uvs.Add(new Vector2(
-                        x / (float)resolution,
-                        z / (float)resolution));
+                        _triangles[triangleIndex] = a;
+                        _triangles[triangleIndex + 1] = d;
+                        _triangles[triangleIndex + 2] = b;
+                        _triangles[triangleIndex + 3] = a;
+                        _triangles[triangleIndex + 4] = c;
+                        _triangles[triangleIndex + 5] = d;
+                        _triangles[triangleIndex + 6] = b2;
+                        _triangles[triangleIndex + 7] = d2;
+                        _triangles[triangleIndex + 8] = a2;
+                        _triangles[triangleIndex + 9] = d2;
+                        _triangles[triangleIndex + 10] = c + verticesPerLayer;
+                        _triangles[triangleIndex + 11] = a2;
+                    }
                 }
-            }
 
-            for (int z = 0; z < resolution; z++)
-            {
-                for (int x = 0; x < resolution; x++)
+                if ((z + 1) % rowsPerFrame == 0)
                 {
-                    int a = z * rowSize + x;
-                    int b = a + 1;
-                    int c = a + rowSize;
-                    int d = c + 1;
-
-                    triangles.Add(a);
-                    triangles.Add(d);
-                    triangles.Add(b);
-
-                    triangles.Add(a);
-                    triangles.Add(c);
-                    triangles.Add(d);
-
-                    int a2 = a + verticesPerLayer;
-                    int b2 = b + verticesPerLayer;
-                    int c2 = c + verticesPerLayer;
-                    int d2 = d + verticesPerLayer;
-
-                    triangles.Add(b2);
-                    triangles.Add(d2);
-                    triangles.Add(a2);
-
-                    triangles.Add(d2);
-                    triangles.Add(c2);
-                    triangles.Add(a2);
+                    yield return null;
                 }
             }
 
             _mesh.Clear(false);
-            _mesh.SetVertices(vertices);
-            _mesh.SetNormals(normals);
-            _mesh.SetUVs(0, uvs);
-            _mesh.SetTriangles(triangles, 0, false);
-            _mesh.RecalculateBounds();
+            _mesh.SetVertices(_vertices);
+            _mesh.SetNormals(_normals);
+            _mesh.SetUVs(0, _uvs);
+            _mesh.SetTriangles(_triangles, 0, false);
+            _mesh.RecalculateTangents();
 
-            Bounds bounds = _mesh.bounds;
+            Bounds bounds = new((minBounds + maxBounds) * 0.5f, maxBounds - minBounds);
             float maxDisplacement = _footStepDepth + _ridgeHeight;
             bounds.Expand(maxDisplacement * 2f);
             _mesh.bounds = bounds;
         }
 
-        private bool TrySampleSurface(Vector3 worldPosition, out float height, out Vector3 normal)
+        private bool TrySampleSurface(Vector3 worldPosition, Terrain[] terrains, out float height, out Vector3 normal)
         {
-            Terrain[] terrains = Terrain.activeTerrains;
-
             foreach (Terrain terrain in terrains)
             {
                 if (terrain == null || terrain.terrainData == null) continue;
@@ -240,11 +224,21 @@ namespace Assets.Scripts.TrackSystem
             return false;
         }
 
-        private void CreateRenderTextures(int RT_HAndW)
+        private IEnumerator CreateRenderTextures(int RT_HAndW)
         {
             RT_HAndW = Mathf.Max(64, RT_HAndW);
+
+            if (_buffers != null && _buffers.Length == 2 &&
+                _buffers[0] != null && _buffers[1] != null &&
+                _buffers[0].width == RT_HAndW && _buffers[0].height == RT_HAndW &&
+                _buffers[0].depth > 0 && _buffers[1].depth > 0 &&
+                _buffers[0].IsCreated() && _buffers[1].IsCreated())
+                yield break;
+
+            ReleaseRenderTextures();
             _buffers = new RenderTexture[2];
 
+            // These textures are camera destinations, including when URP uses RenderGraph.
             RenderTextureDescriptor descriptor = new(RT_HAndW, RT_HAndW, RenderTextureFormat.ARGB32, 24)
             {
                 depthBufferBits = 24,
@@ -264,28 +258,50 @@ namespace Assets.Scripts.TrackSystem
                 };
 
                 _buffers[i].Create();
+                yield return null;
             }
         }
 
-        private void ClearRenderTextures()
+        private IEnumerator ClearRenderTextures()
         {
-            if (_buffers == null) return;
+            if (_buffers == null) yield break;
 
             RenderTexture previous = RenderTexture.active;
-
-            foreach (RenderTexture buffer in _buffers)
+            try
             {
-                RenderTexture.active = buffer;
-                GL.Clear(true, true, Color.clear);
+                foreach (RenderTexture buffer in _buffers)
+                {
+                    RenderTexture.active = buffer;
+                    GL.Clear(false, true, Color.clear);
+                    RenderTexture.active = previous;
+                    yield return null;
+                }
+            }
+            finally
+            {
+                RenderTexture.active = previous;
             }
 
-            RenderTexture.active = previous;
             _readIndex = 0;
         }
 
-        public void AddFootTrack(Vector3 worldPosition, Vector3 forward, Vector3 surfaceNormal, float width, float length, float strength)
+        private void ReleaseRenderTextures()
         {
-            if (_buffers == null || _surfaceMaterial == null || CameraManager.Instance == null)
+            if (_buffers == null) return;
+
+            foreach (RenderTexture buffer in _buffers)
+            {
+                if (buffer == null) continue;
+                buffer.Release();
+                Destroy(buffer);
+            }
+
+            _buffers = null;
+        }
+
+        public void AddFootTrack(Vector3 worldPosition, Vector3 forward, Vector3 surfaceNormal, float width, float length, float strength, Shader brushShader)
+        {
+            if (!_isInitialized || _buffers == null || _surfaceMaterial == null || CameraManager.Instance == null)
                 return;
             if ((_lastPosition - worldPosition).sqrMagnitude <= 0.16f) return;
 
@@ -302,31 +318,25 @@ namespace Assets.Scripts.TrackSystem
             projectedForward.Normalize();
 
             int writeIndex = 1 - _readIndex;
-            Graphics.Blit(_buffers[_readIndex], _buffers[writeIndex]);
 
-            if (CameraManager.Instance.DrawFootprint(_buffers[writeIndex], _surfaceMaterial, transform, _patchSize, worldPosition, projectedForward, width, length, strength, _ridgeStrength))
+            if (CameraManager.Instance.DrawSnowTrack(_buffers[_readIndex], _buffers[writeIndex], brushShader, transform, _patchSize, width, length, worldPosition, projectedForward))
+            {
                 _readIndex = writeIndex;
+                BindCurrentTexture();
+                _lastPosition = worldPosition;
+            }
         }
 
         private void BindCurrentTexture()
         {
             if (_surfaceMaterial == null || _buffers == null)
                 return;
-            _surfaceMaterial.SetTexture(FootStepTex, _buffers[_readIndex]);
+            SnowSurfaceController.SetTrackRT(_surfaceMaterial, _buffers[_readIndex]);
         }
 
         private void OnDestroy()
         {
-            if (_buffers != null)
-            {
-                foreach (RenderTexture buffer in _buffers)
-                {
-                    if (buffer == null) continue;
-
-                    buffer.Release();
-                    Destroy(buffer);
-                }
-            }
+            ReleaseRenderTextures();
 
             if (_mesh != null)
                 Destroy(_mesh);

@@ -37,11 +37,23 @@ namespace Base
 
     public sealed class GetGameObject
     {
-        public GameObject[] Player { get; }
+        private GameObject[] Player { get; }
 
         public GetGameObject(params GameObject[] player)
         {
             Player = player;
+        }
+    }
+
+    public sealed class GetObjInGround
+    {
+        public GameObject Obj { get; }
+        public bool InGround { get; }
+
+        public GetObjInGround(GameObject obj, bool inGround)
+        {
+            Obj = obj;
+            InGround = inGround;
         }
     }
 }

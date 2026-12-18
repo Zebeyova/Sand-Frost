@@ -1,5 +1,6 @@
 Shader "Zebeyova/FootBrush" {
     Properties {
+        [HideInInspector] _MainTex ("Track History", 2D) = "black" {}
         _BrushTex ("Brush Texture", 2D) = "white" {}
         _Strength ("Depression Strength", Range(0, 1)) = 0.8
         _RidgeStrength ("Ridge Strength", Range(0, 1)) = 0.5
@@ -8,6 +9,17 @@ Shader "Zebeyova/FootBrush" {
 
     SubShader {
         Tags { "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" "RenderType" = "Transparent" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+        float4 _BrushTex_ST;
+        float _Strength;
+        float _RidgeStrength;
+        float _EdgeSoftness;
+        CBUFFER_END
+        ENDHLSL
 
         Pass {
             Name "SandFootprintBrush"
@@ -24,17 +36,8 @@ Shader "Zebeyova/FootBrush" {
             #pragma fragment Frag
             #pragma target 3.0
 
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
             TEXTURE2D(_BrushTex);
             SAMPLER(sampler_BrushTex);
-
-            CBUFFER_START(UnityPerMaterial)
-            float4 _BrushTex_ST;
-            float _Strength;
-            float _RidgeStrength;
-            float _EdgeSoftness;
-            CBUFFER_END
 
             struct Attributes {
                 float4 positionOS : POSITION;
@@ -67,6 +70,47 @@ Shader "Zebeyova/FootBrush" {
                 half ridge = saturate(ridgeOuter - ridgeInner) * textureMask;
 
                 return half4(depression, ridge, 0.0h, 1.0h);
+            }
+            ENDHLSL
+        }
+
+        Pass {
+            Name "AccumulateHistory"
+            Tags { "LightMode" = "TrackHistoryMerge" }
+
+            BlendOp Max
+            Blend One One
+            Cull Off
+            ZWrite Off
+            ZTest Always
+
+            HLSLPROGRAM
+            #pragma vertex VertHistory
+            #pragma fragment FragHistory
+            #pragma target 3.0
+
+            TEXTURE2D(_MainTex);
+            SAMPLER(sampler_MainTex);
+
+            struct HistoryAttributes {
+                float4 positionOS : POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            struct HistoryVaryings {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            HistoryVaryings VertHistory(HistoryAttributes input) {
+                HistoryVaryings output;
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.uv = input.uv;
+                return output;
+            }
+
+            half4 FragHistory(HistoryVaryings input) : SV_Target {
+                return SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
             }
             ENDHLSL
         }
