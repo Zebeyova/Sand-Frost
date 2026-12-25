@@ -761,6 +761,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1139736925}
   - component: {fileID: 1139736924}
+  - component: {fileID: 1139736926}
   m_Layer: 0
   m_Name: PatchManager
   m_TagString: Untagged
@@ -781,25 +782,42 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Assets.Scripts.TrackSystem.SandPatchManager
   patchSize: 16
-  thickness: 0.125
+  meshBottomDepth: 0.125
   surfaceOffset: 0.002
   meshResolution: 64
   texResolution: 128
-  sandSurfaceShader: {fileID: -6465566751694194690, guid: e9cb9ab6d0b87bb48b54de7d2f39735c, type: 3}
   snowSurfaceShader: {fileID: -6465566751694194690, guid: 6c4793f8580e6b94f9d81c6d82fc11ba, type: 3}
+  sandSurfaceShader: {fileID: -6465566751694194690, guid: e9cb9ab6d0b87bb48b54de7d2f39735c, type: 3}
   footprintBrushShader: {fileID: 4800000, guid: 539e8f8bb4a34e4099bf2b74d44fa8c7, type: 3}
   groundMask:
     serializedVersion: 2
     m_Bits: 64
-  depressionHeight: 0.06
+  snowEnabled: 0
+  snowThickness: 0.25
+  snowAmplitude: 0.04
+  trackDepth: 0.12
   ridgeHeight: 0.05
+  normalStrength: 0.5
   ridgeStrength: 0.8
-  fadeHalfLife: 20
-  fadeInterval: 0.1
   maxActivePatches: 25
   preloadRadius: 1
   patchesPerFrame: 1
   meshRowsPerFrame: 8
+--- !u!114 &1139736926
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1139736923}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f4a7f0a9d1d4d17a6e6f2c7b9a1e8c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Assets.Scripts.TrackSystem.DistantTerrainSnowToggle
+  snowAlbedo: {fileID: 2800000, guid: 85c4e27929ad34e4f9b80b7491d83ab0, type: 3}
+  snowNormal: {fileID: 2800000, guid: f6a36899bcd1fee49bf8e9d6c3e0831a, type: 3}
+  toggleKey: 17
 --- !u!4 &1139736925
 Transform:
   m_ObjectHideFlags: 0
@@ -860,6 +878,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Base.CameraManager
   footprintBrushLayer: 7
+  trackSmoothing: 0.35
 --- !u!1 &1332180038
 GameObject:
   m_ObjectHideFlags: 0

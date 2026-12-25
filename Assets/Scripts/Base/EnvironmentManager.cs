@@ -66,6 +66,7 @@ namespace Base
         private bool _disabledMainCam;
         private GameObject _loadingTarget;
         private Streamer[] _streamers;
+        private bool _playerSpawnReady;
 
         void Awake()
         {
@@ -82,6 +83,7 @@ namespace Base
 
         private IEnumerator LoadWorld()
         {
+            _playerSpawnReady = !waitForSpawnGround;
             Vector3 spawnPosition = playerSpawnPoint != null ? playerSpawnPoint.position : Vector3.zero;
             _loadingTarget = new GameObject("SceneLoadingTarget");
             _loadingTarget.transform.position = spawnPosition;
@@ -144,7 +146,12 @@ namespace Base
             if (sand != null) sand.SetPlayer(_player.transform);
             Destroy(_loadingTarget);
             _loadingTarget = null;
+
+            while (!_playerSpawnReady && _player != null)
+                yield return null;
+
             GlobalMessage.Instance.Publish(new GetGameObject(_player));
+            GlobalMessage.Instance.Publish(new EnvironmentReadyMessage(_player));
         }
 
         private static bool AreWorldScenesReady(Streamer[] streamers)
@@ -230,6 +237,7 @@ namespace Base
                     Physics.SyncTransforms();
                     controller.enabled = controllerWasEnabled;
                     movement.enabled = movementWasEnabled;
+                    _playerSpawnReady = true;
                     yield break;
                 }
 
@@ -307,8 +315,8 @@ namespace Base
             }
             _hasIssuedMaterialWarning = false;
 
-            cloudsMaterial.SetFloat("_cloudsPosition", Altitude);
-            cloudsMaterial.SetFloat("_cloudsHeight", volumeSize);
+            BKCloudsController.SetCloudsPosition(cloudsMaterial, Altitude);
+            BKCloudsController.SetCloudsHeight(cloudsMaterial, volumeSize);
 
             _volumeOffset = volumeSize / volumeSamples / 2f;
             Vector3 cloudsStartPosition = new Vector3(0, Altitude, 0) + (Vector3.up * (_volumeOffset * volumeSamples / 2f));
@@ -335,7 +343,7 @@ namespace Base
                 RenderSettings.ambientLight = ambientColorGradient.Evaluate(time);
 
             if (cloudsMaterial && cloudsMaterial.HasProperty("_ScatteringColor") && overrideCloudColor)
-                cloudsMaterial.SetColor("_ScatteringColor", scatteringColorGradient.Evaluate(time));
+                BKCloudsController.SetScatteringColor(cloudsMaterial, scatteringColorGradient.Evaluate(time));
             else if (!cloudsMaterial)
                 print("cloudsMaterial is null. Please assign a material.");
         }

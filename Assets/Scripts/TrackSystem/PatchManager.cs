@@ -11,25 +11,29 @@ namespace Assets.Scripts.TrackSystem
 
         [Header("Tile Settings")]
         public float patchSize = 16f;
-        [Min(0f)] public float thickness = 0.125f;
+        [Tooltip("向地面下方延伸的网格底面深度，与雪层厚度属性不同。")]
+        [Min(0f)] public float meshBottomDepth = 0.125f;
         [Min(0f)] public float surfaceOffset = 0.002f;
         public int meshResolution = 64;
         public int texResolution = 128;
 
         [Header("Surface")]
-        public Shader sandSurfaceShader;
         public Shader snowSurfaceShader;
+        public Shader sandSurfaceShader;
         public Shader footprintBrushShader;
         public LayerMask groundMask;
+        public bool snowEnabled;
 
-        [Header("Displacement")]
-        [Min(0f)] public float depressionHeight = 0.06f;
-        [Min(0f)] public float ridgeHeight = 0.05f;
+        [Header("Snow Surface Parameters")]
+        [Min(0.01f)] public float snowThickness = 0.25f;
+        [Min(0f)] public float snowAmplitude = 0.04f;
+        [Min(0f)] public float trackDepth = 0.12f;
+        [Min(0f)] public float ridgeHeight = 0.02f;
+        [Range(0f, 2f)] public float normalStrength = 0.5f;
+
+        [Header("Track Brush")]
         [Range(0f, 1f)] public float ridgeStrength = 0.8f;
-
-        [Header("Fade")]
-        [Min(0.01f)] public float fadeHalfLife = 20f;
-        [Min(0.01f)] public float fadeInterval = 0.1f;
+        [Range(0.01f, 0.5f)] public float trackEdgeSoftness = 0.15f;
 
         [Header("Memory")]
         [Range(4, 64)] public int maxActivePatches = 25;
@@ -39,21 +43,21 @@ namespace Assets.Scripts.TrackSystem
         [Min(1)] public int patchesPerFrame = 1;
         [Min(1)] public int meshRowsPerFrame = 8;
 
-        private struct PendingFootprint
+        private struct PendingTrackSegment
         {
             public Vector2Int Coordinate;
-            public Vector3 Position;
-            public Vector3 Forward;
-            public Vector3 SurfaceNormal;
+            public Vector3 Start;
+            public Vector3 End;
             public float Width;
-            public float Length;
             public float Strength;
+            public float RidgeStrength;
+            public float EdgeSoftness;
         }
 
         private readonly Queue<Vector2Int> _pendingPatches = new();
         private readonly HashSet<Vector2Int> _pendingPatchSet = new();
         private readonly HashSet<Vector2Int> _initializingPatchSet = new();
-        private readonly List<PendingFootprint> _pendingFootprints = new(128);
+        private readonly List<PendingTrackSegment> _pendingTracks = new(128);
         private Vector2Int _queuedCenter;
         private bool _hasQueuedCenter;
 
@@ -65,12 +69,19 @@ namespace Assets.Scripts.TrackSystem
         private bool _readyForFootprints;
         private bool _isProcessingPendingPatches;
 
-        public bool IsConfigured => patchSize > 0f && sandSurfaceShader != null && maxActivePatches > 0;
+        public bool IsConfigured => patchSize > 0f && snowSurfaceShader != null && sandSurfaceShader != null && maxActivePatches > 0;
         public bool IsReadyForFootprints => _readyForFootprints;
 
         public void SetPlayer(Transform target)
         {
             _player = target;
+        }
+
+        public void SetSnowEnabled(bool enabled)
+        {
+            snowEnabled = enabled;
+            foreach (Patch patch in _patches.Values)
+                if (patch != null) patch.SetSnowEnabled(enabled);
         }
 
         public IEnumerator PreloadAround(Vector3 worldPosition)
@@ -148,6 +159,7 @@ namespace Assets.Scripts.TrackSystem
 
             if (!_readyForFootprints) return;
 
+            FlushReadyTracks();
             QueuePatchesAroundPlayer();
             if (!_isProcessingPendingPatches && _pendingPatches.Count > 0)
                 StartCoroutine(ProcessPendingPatches());
@@ -172,7 +184,7 @@ namespace Assets.Scripts.TrackSystem
 
         private void QueuePatchesAroundPlayer()
         {
-            if (_player == null || patchSize <= 0f || sandSurfaceShader == null) return;
+            if (_player == null || !IsConfigured) return;
 
             Vector2Int center = WorldToPatchCoordinate(_player.position);
 
@@ -191,39 +203,63 @@ namespace Assets.Scripts.TrackSystem
                     for (int x = -ring; x <= ring; x++)
                     {
                         if (Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) != ring) continue;
-
                         Vector2Int coordinate = new(center.x + x, center.y + z);
-
                         QueuePatch(coordinate);
                     }
                 }
             }
 
-            for (int i = 0; i < _pendingFootprints.Count; i++)
-                QueuePatch(_pendingFootprints[i].Coordinate);
+            for (int i = 0; i < _pendingTracks.Count; i++)
+                QueuePatch(_pendingTracks[i].Coordinate);
         }
 
 
-        public void AddFootprint(Vector3 position, Vector3 forward, Vector3 surfaceNormal, float width, float length, float strength)
+        public bool AddTrackSegment(Vector3 start, Vector3 end, float width, float strength)
         {
-            Vector2Int coordinate = WorldToPatchCoordinate(position);
-            if (_patches.TryGetValue(coordinate, out Patch patch) && patch != null && patch.IsInitialized)
-            {
-                patch.AddFootTrack(position, forward, surfaceNormal, width, length, strength, footprintBrushShader);
-                return;
-            }
+            if (!IsConfigured || !_readyForFootprints || footprintBrushShader == null || width <= 0f || strength <= 0f)
+                return false;
 
-            _pendingFootprints.Add(new PendingFootprint
+            Vector3 localStart = transform.InverseTransformPoint(start);
+            Vector3 localEnd = transform.InverseTransformPoint(end);
+            float softness = Mathf.Clamp(trackEdgeSoftness, 0.01f, 0.5f);
+            float outerRadius = width * 0.5f * (1f + softness);
+            Vector3 scale = transform.lossyScale;
+
+            float paddingX = outerRadius / Mathf.Max(Mathf.Abs(scale.x), 0.0001f) + patchSize / Mathf.Max(64, texResolution);
+            float paddingZ = outerRadius / Mathf.Max(Mathf.Abs(scale.z), 0.0001f) + patchSize / Mathf.Max(64, texResolution);
+            int minX = Mathf.FloorToInt((Mathf.Min(localStart.x, localEnd.x) - paddingX) / patchSize);
+            int maxX = Mathf.FloorToInt((Mathf.Max(localStart.x, localEnd.x) + paddingX) / patchSize);
+            int minZ = Mathf.FloorToInt((Mathf.Min(localStart.z, localEnd.z) - paddingZ) / patchSize);
+            int maxZ = Mathf.FloorToInt((Mathf.Max(localStart.z, localEnd.z) + paddingZ) / patchSize);
+
+            for (int z = minZ; z <= maxZ; z++)
             {
-                Coordinate = coordinate,
-                Position = position,
-                Forward = forward,
-                SurfaceNormal = surfaceNormal,
-                Width = width,
-                Length = length,
-                Strength = strength
-            });
-            QueuePatch(coordinate);
+                for (int x = minX; x <= maxX; x++)
+                {
+                    PendingTrackSegment segment = new()
+                    {
+                        Coordinate = new Vector2Int(x, z),
+                        Start = start,
+                        End = end,
+                        Width = width,
+                        Strength = Mathf.Clamp01(strength),
+                        RidgeStrength = Mathf.Clamp01(ridgeStrength),
+                        EdgeSoftness = softness
+                    };
+                    if (_patches.TryGetValue(segment.Coordinate, out Patch patch) && TryDrawSegment(patch, segment))
+                        continue;
+
+                    _pendingTracks.Add(segment);
+                    QueuePatch(segment.Coordinate);
+                }
+            }
+            return true;
+        }
+
+        private bool TryDrawSegment(Patch patch, PendingTrackSegment segment)
+        {
+            return patch != null && patch.IsInitialized && patch.AddTrackSegment(segment.Start, segment.End,
+                segment.Width, segment.Strength, segment.RidgeStrength, segment.EdgeSoftness, footprintBrushShader);
         }
 
         private Vector2Int WorldToPatchCoordinate(Vector3 worldPosition)
@@ -234,7 +270,7 @@ namespace Assets.Scripts.TrackSystem
 
         private void QueuePatch(Vector2Int coordinate)
         {
-            if (sandSurfaceShader == null || _patches.ContainsKey(coordinate) ||
+            if (!IsConfigured || _patches.ContainsKey(coordinate) ||
                 _initializingPatchSet.Contains(coordinate) || !_pendingPatchSet.Add(coordinate))
                 return;
 
@@ -267,8 +303,7 @@ namespace Assets.Scripts.TrackSystem
 
         private IEnumerator InitializePatch(Vector2Int coordinate)
         {
-            if (sandSurfaceShader == null || _patches.ContainsKey(coordinate) ||
-                !_initializingPatchSet.Add(coordinate))
+            if (!IsConfigured || _patches.ContainsKey(coordinate) || !_initializingPatchSet.Add(coordinate))
                 yield break;
 
             if (_patches.Count >= maxActivePatches) RemoveFarthestPatch();
@@ -291,29 +326,18 @@ namespace Assets.Scripts.TrackSystem
             go.transform.SetLocalPositionAndRotation(new(coordinate.x * patchSize, 0f, coordinate.y * patchSize), Quaternion.identity);
             go.transform.localScale = Vector3.one;
 
-            float maxDepression = Mathf.Max(0f, thickness - 0.002f);
-            float effectiveDepression = Mathf.Min(depressionHeight, maxDepression);
             bool initialized = false;
             try
             {
-                yield return patch.Initialize(
-                    patchSize,
-                    meshResolution,
-                    texResolution,
-                    snowSurfaceShader,
-                    groundMask,
-                    _terrainSnapshot,
-                    surfaceOffset,
-                    thickness,
-                    effectiveDepression,
-                    ridgeHeight,
-                    meshRowsPerFrame);
+                yield return patch.Initialize(patchSize, meshResolution, texResolution, snowSurfaceShader, sandSurfaceShader, groundMask,
+                    _terrainSnapshot, surfaceOffset, meshBottomDepth, snowThickness, snowAmplitude, trackDepth,
+                    ridgeHeight, normalStrength, meshRowsPerFrame, snowEnabled);
 
                 if (patch == null) yield break;
 
                 go.SetActive(true);
                 _patches.Add(coordinate, patch);
-                FlushPendingFootprints(coordinate, patch);
+                FlushReadyTracks();
                 initialized = true;
             }
             finally
@@ -333,32 +357,21 @@ namespace Assets.Scripts.TrackSystem
             _nextTerrainRefreshTime = Time.realtimeSinceStartup + 0.5f;
         }
 
-        private void FlushPendingFootprints(Vector2Int coordinate, Patch patch)
+        private void FlushReadyTracks()
         {
             int writeIndex = 0;
-            int count = _pendingFootprints.Count;
+            int count = _pendingTracks.Count;
             for (int readIndex = 0; readIndex < count; readIndex++)
             {
-                PendingFootprint footprint = _pendingFootprints[readIndex];
-                if (footprint.Coordinate == coordinate)
-                {
-                    patch.AddFootTrack(
-                        footprint.Position,
-                        footprint.Forward,
-                        footprint.SurfaceNormal,
-                        footprint.Width,
-                        footprint.Length,
-                        footprint.Strength,
-                        footprintBrushShader);
-                }
-                else
-                {
-                    _pendingFootprints[writeIndex++] = footprint;
-                }
+                PendingTrackSegment segment = _pendingTracks[readIndex];
+                if (_patches.TryGetValue(segment.Coordinate, out Patch patch) && TryDrawSegment(patch, segment))
+                    continue;
+
+                _pendingTracks[writeIndex++] = segment;
             }
 
             if (writeIndex < count)
-                _pendingFootprints.RemoveRange(writeIndex, count - writeIndex);
+                _pendingTracks.RemoveRange(writeIndex, count - writeIndex);
         }
 
         private void RemoveFarthestPatch()

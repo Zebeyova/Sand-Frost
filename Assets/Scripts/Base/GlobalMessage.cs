@@ -45,6 +45,16 @@ namespace Base
         }
     }
 
+    public sealed class EnvironmentReadyMessage
+    {
+        public GameObject Player { get; }
+
+        public EnvironmentReadyMessage(GameObject player)
+        {
+            Player = player;
+        }
+    }
+
     public sealed class GetObjInGround
     {
         public GameObject Obj { get; }

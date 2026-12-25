@@ -10,16 +10,16 @@ namespace Assets.Scripts.TrackSystem
     {
         private float _patchSize;
         private float _surfaceOffset;
-        private float _thickness;
-        private float _footStepDepth;
-        private float _ridgeHeight;
+        private float _meshBottomDepth;
+        private float _maximumVertexOffset;
         private LayerMask _groundMask;
         private Mesh _mesh;
         private MeshRenderer _meshRenderer;
+        private Material _snowSurfaceMaterial;
+        private Material _sandSurfaceMaterial;
         private Material _surfaceMaterial;
         private RenderTexture[] _buffers;
         private int _readIndex;
-        private Vector3 _lastPosition;
         private Vector3[] _vertices;
         private Vector3[] _normals;
         private Vector2[] _uvs;
@@ -29,16 +29,22 @@ namespace Assets.Scripts.TrackSystem
         private bool _isInitialized;
         public bool IsInitialized => _isInitialized;
 
-        public IEnumerator Initialize(float patchSize, int meshResolution, int textureResolution, Shader surfaceShader, LayerMask groundMask, Terrain[] terrains, float surfaceOffset, float thickness, float depressionDepth, float ridgeHeight, int rowsPerFrame)
+        public IEnumerator Initialize(float patchSize, int meshResolution, int textureResolution, Shader snowSurfaceShader,
+         Shader sandSurfaceShader, LayerMask groundMask,
+         Terrain[] terrains, float surfaceOffset, float meshBottomDepth, float snowThickness, float snowAmplitude,
+         float trackDepth, float ridgeHeight, float normalStrength, int rowsPerFrame, bool snowEnabled)
         {
             _isInitialized = false;
             _patchSize = patchSize;
             _groundMask = groundMask;
             _surfaceOffset = Mathf.Max(0f, surfaceOffset);
-            _thickness = Mathf.Max(0f, thickness);
-            _footStepDepth = Mathf.Max(0f, depressionDepth);
-            _ridgeHeight = Mathf.Max(0f, ridgeHeight);
-            _lastPosition = default;
+            _meshBottomDepth = Mathf.Max(0f, meshBottomDepth);
+            snowThickness = Mathf.Max(0.01f, snowThickness);
+            snowAmplitude = Mathf.Max(0f, snowAmplitude);
+            trackDepth = Mathf.Max(0f, trackDepth);
+            ridgeHeight = Mathf.Max(0f, ridgeHeight);
+            normalStrength = Mathf.Max(0f, normalStrength);
+            _maximumVertexOffset = snowThickness + snowAmplitude + trackDepth + ridgeHeight;
             gameObject.name = "SandPatch";
 
             _meshRenderer = GetComponent<MeshRenderer>();
@@ -57,24 +63,64 @@ namespace Assets.Scripts.TrackSystem
             MeshFilter meshFilter = GetComponent<MeshFilter>();
             meshFilter.sharedMesh = _mesh;
 
-            if (_surfaceMaterial == null || _surfaceMaterial.shader != surfaceShader)
-            {
-                if (_surfaceMaterial != null)
-                    Destroy(_surfaceMaterial);
-                _surfaceMaterial = new Material(surfaceShader);
-            }
-
-            _surfaceMaterial.name = "SandSurface";
+            CreateSurfaceMaterials(snowSurfaceShader, sandSurfaceShader);
+            ConfigureSnowMaterial(patchSize, snowThickness, snowAmplitude, trackDepth, ridgeHeight, normalStrength);
+            ConfigureSandMaterial(trackDepth, ridgeHeight, normalStrength);
 
             yield return BuildGridMesh(meshResolution, rowsPerFrame, terrains);
             yield return CreateRenderTextures(textureResolution);
             yield return ClearRenderTextures();
 
-            _meshRenderer.sharedMaterial = _surfaceMaterial;
-            SnowSurfaceController.SetTexSize(_surfaceMaterial, patchSize);
+            SetSnowEnabled(snowEnabled);
             BindCurrentTexture();
             _isInitialized = true;
             _meshRenderer.enabled = true;
+        }
+
+        private void CreateSurfaceMaterials(Shader snowSurfaceShader, Shader sandSurfaceShader)
+        {
+            if (_snowSurfaceMaterial == null || _snowSurfaceMaterial.shader != snowSurfaceShader)
+            {
+                if (_snowSurfaceMaterial != null) Destroy(_snowSurfaceMaterial);
+                _snowSurfaceMaterial = snowSurfaceShader != null ? new Material(snowSurfaceShader) : null;
+            }
+
+            if (_sandSurfaceMaterial == null || _sandSurfaceMaterial.shader != sandSurfaceShader)
+            {
+                if (_sandSurfaceMaterial != null) Destroy(_sandSurfaceMaterial);
+                _sandSurfaceMaterial = sandSurfaceShader != null ? new Material(sandSurfaceShader) : null;
+            }
+
+            if (_snowSurfaceMaterial != null) _snowSurfaceMaterial.name = "SnowSurface_Runtime";
+            if (_sandSurfaceMaterial != null) _sandSurfaceMaterial.name = "SandSurface_Runtime";
+        }
+
+        private void ConfigureSnowMaterial(float patchSize, float snowThickness, float snowAmplitude,
+            float trackDepth, float ridgeHeight, float normalStrength)
+        {
+            if (_snowSurfaceMaterial == null) return;
+            SnowSurfaceController.SetTexSize(_snowSurfaceMaterial, patchSize);
+            SnowSurfaceController.SetSnowThickness(_snowSurfaceMaterial, snowThickness);
+            SnowSurfaceController.SetSnowAmplitude(_snowSurfaceMaterial, snowAmplitude);
+            SnowSurfaceController.SetTrackDepth(_snowSurfaceMaterial, trackDepth);
+            SnowSurfaceController.SetRidgeHeight(_snowSurfaceMaterial, ridgeHeight);
+            SnowSurfaceController.SetNormalStrength(_snowSurfaceMaterial, normalStrength);
+        }
+
+        private void ConfigureSandMaterial(float trackDepth, float ridgeHeight, float normalStrength)
+        {
+            if (_sandSurfaceMaterial == null) return;
+            SandSurfaceController.SetTrackDepth(_sandSurfaceMaterial, trackDepth);
+            SandSurfaceController.SetRidgeHeight(_sandSurfaceMaterial, ridgeHeight);
+            SandSurfaceController.SetNormalStrength(_sandSurfaceMaterial, normalStrength);
+        }
+
+        public void SetSnowEnabled(bool enabled)
+        {
+            if (_snowSurfaceMaterial == null && _sandSurfaceMaterial == null) return;
+            _surfaceMaterial = enabled || _sandSurfaceMaterial == null ? _snowSurfaceMaterial : _sandSurfaceMaterial;
+            if (_meshRenderer != null) _meshRenderer.sharedMaterial = _surfaceMaterial;
+            BindCurrentTexture();
         }
 
         private IEnumerator BuildGridMesh(int resolution, int rowsPerFrame, Terrain[] terrains)
@@ -121,7 +167,7 @@ namespace Assets.Scripts.TrackSystem
                     _normalData[index] = surfaceNormal.normalized;
                     Vector3 sampledWorldPosition = _heightData[index];
                     Vector3 topPosition = new(sampledWorldPosition.x, sampledWorldPosition.y + _surfaceOffset, sampledWorldPosition.z);
-                    Vector3 bottomPosition = new(sampledWorldPosition.x, sampledWorldPosition.y - _thickness, sampledWorldPosition.z);
+                    Vector3 bottomPosition = new(sampledWorldPosition.x, sampledWorldPosition.y - _meshBottomDepth, sampledWorldPosition.z);
                     int bottomIndex = index + verticesPerLayer;
 
                     Vector3 localTopPosition = transform.InverseTransformPoint(topPosition);
@@ -180,8 +226,7 @@ namespace Assets.Scripts.TrackSystem
             _mesh.RecalculateTangents();
 
             Bounds bounds = new((minBounds + maxBounds) * 0.5f, maxBounds - minBounds);
-            float maxDisplacement = _footStepDepth + _ridgeHeight;
-            bounds.Expand(maxDisplacement * 2f);
+            bounds.Expand(_maximumVertexOffset * 2f);
             _mesh.bounds = bounds;
         }
 
@@ -237,8 +282,6 @@ namespace Assets.Scripts.TrackSystem
 
             ReleaseRenderTextures();
             _buffers = new RenderTexture[2];
-
-            // These textures are camera destinations, including when URP uses RenderGraph.
             RenderTextureDescriptor descriptor = new(RT_HAndW, RT_HAndW, RenderTextureFormat.ARGB32, 24)
             {
                 depthBufferBits = 24,
@@ -299,39 +342,28 @@ namespace Assets.Scripts.TrackSystem
             _buffers = null;
         }
 
-        public void AddFootTrack(Vector3 worldPosition, Vector3 forward, Vector3 surfaceNormal, float width, float length, float strength, Shader brushShader)
+        public bool AddTrackSegment(Vector3 start, Vector3 end, float width, float strength, float ridgeStrength, float edgeSoftness, Shader brushShader)
         {
             if (!_isInitialized || _buffers == null || _surfaceMaterial == null || CameraManager.Instance == null)
-                return;
-            if ((_lastPosition - worldPosition).sqrMagnitude <= 0.16f) return;
-
-            Vector3 localPosition = transform.InverseTransformPoint(worldPosition);
-            Vector2 uv = new(localPosition.x / _patchSize, localPosition.z / _patchSize);
-
-            if (uv.x < -0.05f || uv.x > 1.05f || uv.y < -0.05f || uv.y > 1.05f)
-                return;
-
-            Vector3 normal = surfaceNormal.sqrMagnitude > 0.001f ? surfaceNormal.normalized : Vector3.up;
-
-            Vector3 projectedForward = Vector3.ProjectOnPlane(forward, normal);
-            if (projectedForward.sqrMagnitude < 0.001f) projectedForward = transform.forward;
-            projectedForward.Normalize();
+                return false;
 
             int writeIndex = 1 - _readIndex;
+            if (!CameraManager.Instance.DrawSnowTrack(_buffers[_readIndex], _buffers[writeIndex], brushShader,
+                    transform, _patchSize, start, end, width, strength, ridgeStrength, edgeSoftness))
+                return false;
 
-            if (CameraManager.Instance.DrawSnowTrack(_buffers[_readIndex], _buffers[writeIndex], brushShader, transform, _patchSize, width, length, worldPosition, projectedForward))
-            {
-                _readIndex = writeIndex;
-                BindCurrentTexture();
-                _lastPosition = worldPosition;
-            }
+            BindCurrentTexture();
+            return true;
         }
 
         private void BindCurrentTexture()
         {
-            if (_surfaceMaterial == null || _buffers == null)
+            if (_buffers == null)
                 return;
-            SnowSurfaceController.SetTrackRT(_surfaceMaterial, _buffers[_readIndex]);
+            if (_snowSurfaceMaterial != null)
+                SnowSurfaceController.SetTrackRT(_snowSurfaceMaterial, _buffers[_readIndex]);
+            if (_sandSurfaceMaterial != null)
+                SandSurfaceController.SetTrackRT(_sandSurfaceMaterial, _buffers[_readIndex]);
         }
 
         private void OnDestroy()
@@ -340,8 +372,10 @@ namespace Assets.Scripts.TrackSystem
 
             if (_mesh != null)
                 Destroy(_mesh);
-            if (_surfaceMaterial != null)
-                Destroy(_surfaceMaterial);
+            if (_snowSurfaceMaterial != null)
+                Destroy(_snowSurfaceMaterial);
+            if (_sandSurfaceMaterial != null)
+                Destroy(_sandSurfaceMaterial);
         }
     }
 }

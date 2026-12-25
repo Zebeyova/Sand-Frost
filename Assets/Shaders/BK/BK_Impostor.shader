@@ -1,5 +1,4 @@
-// Made with Amplify Shader Editor v1.9.6.3
-// Available at the Unity Asset Store - http://u3d.as/y3X 
+// Standalone Universal Render Pipeline shader.
 Shader "BK/Impostor"
 {
 	Properties
@@ -28,20 +27,12 @@ Shader "BK/Impostor"
 		_WindTrunkContrast("Wind Trunk Contrast", Float) = 10
 		[HideInInspector] _texcoord( "", 2D ) = "white" {}
 
-
-		//_TransmissionShadow( "Transmission Shadow", Range( 0, 1 ) ) = 0.5
 		_TransStrength( "Strength", Range( 0, 50 ) ) = 1
 		_TransNormal( "Normal Distortion", Range( 0, 1 ) ) = 0.5
 		_TransScattering( "Scattering", Range( 1, 50 ) ) = 2
 		_TransDirect( "Direct", Range( 0, 1 ) ) = 0.9
 		_TransAmbient( "Ambient", Range( 0, 1 ) ) = 0.1
 		_TransShadow( "Shadow", Range( 0, 1 ) ) = 0.5
-		//_TessPhongStrength( "Tess Phong Strength", Range( 0, 1 ) ) = 0.5
-		//_TessValue( "Tess Max Tessellation", Range( 1, 32 ) ) = 16
-		//_TessMin( "Tess Min Distance", Float ) = 10
-		//_TessMax( "Tess Max Distance", Float ) = 25
-		//_TessEdgeLength ( "Tess Edge length", Range( 2, 50 ) ) = 16
-		//_TessMaxDisp( "Tess Max Displacement", Float ) = 25
 
 		[HideInInspector][ToggleOff] _SpecularHighlights("Specular Highlights", Float) = 1
 		[HideInInspector][ToggleOff] _EnvironmentReflections("Environment Reflections", Float) = 1
@@ -54,14 +45,11 @@ Shader "BK/Impostor"
         [HideInInspector][NoScaleOffset] unity_LightmapsInd("unity_LightmapsInd", 2DArray) = "" {}
         [HideInInspector][NoScaleOffset] unity_ShadowMasks("unity_ShadowMasks", 2DArray) = "" {}
 
-		//[HideInInspector][ToggleUI] _AddPrecomputedVelocity("Add Precomputed Velocity", Float) = 1
 	}
 
 	SubShader
 	{
 		LOD 0
-
-		
 
 		Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" "UniversalMaterialType"="Lit" }
 
@@ -71,8 +59,6 @@ Shader "BK/Impostor"
 		Offset 0 , 0
 		AlphaToMask Off
 
-		
-
 		HLSLINCLUDE
 		#pragma target 4.5
 		#pragma prefer_hlslcc gles
@@ -80,114 +66,11 @@ Shader "BK/Impostor"
 
 		#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
 		#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Filtering.hlsl"
-
-		#ifndef ASE_TESS_FUNCS
-		#define ASE_TESS_FUNCS
-		float4 FixedTess( float tessValue )
-		{
-			return tessValue;
-		}
-
-		float CalcDistanceTessFactor (float4 vertex, float minDist, float maxDist, float tess, float4x4 o2w, float3 cameraPos )
-		{
-			float3 wpos = mul(o2w,vertex).xyz;
-			float dist = distance (wpos, cameraPos);
-			float f = clamp(1.0 - (dist - minDist) / (maxDist - minDist), 0.01, 1.0) * tess;
-			return f;
-		}
-
-		float4 CalcTriEdgeTessFactors (float3 triVertexFactors)
-		{
-			float4 tess;
-			tess.x = 0.5 * (triVertexFactors.y + triVertexFactors.z);
-			tess.y = 0.5 * (triVertexFactors.x + triVertexFactors.z);
-			tess.z = 0.5 * (triVertexFactors.x + triVertexFactors.y);
-			tess.w = (triVertexFactors.x + triVertexFactors.y + triVertexFactors.z) / 3.0f;
-			return tess;
-		}
-
-		float CalcEdgeTessFactor (float3 wpos0, float3 wpos1, float edgeLen, float3 cameraPos, float4 scParams )
-		{
-			float dist = distance (0.5 * (wpos0+wpos1), cameraPos);
-			float len = distance(wpos0, wpos1);
-			float f = max(len * scParams.y / (edgeLen * dist), 1.0);
-			return f;
-		}
-
-		float DistanceFromPlane (float3 pos, float4 plane)
-		{
-			float d = dot (float4(pos,1.0f), plane);
-			return d;
-		}
-
-		bool WorldViewFrustumCull (float3 wpos0, float3 wpos1, float3 wpos2, float cullEps, float4 planes[6] )
-		{
-			float4 planeTest;
-			planeTest.x = (( DistanceFromPlane(wpos0, planes[0]) > -cullEps) ? 1.0f : 0.0f ) +
-							(( DistanceFromPlane(wpos1, planes[0]) > -cullEps) ? 1.0f : 0.0f ) +
-							(( DistanceFromPlane(wpos2, planes[0]) > -cullEps) ? 1.0f : 0.0f );
-			planeTest.y = (( DistanceFromPlane(wpos0, planes[1]) > -cullEps) ? 1.0f : 0.0f ) +
-							(( DistanceFromPlane(wpos1, planes[1]) > -cullEps) ? 1.0f : 0.0f ) +
-							(( DistanceFromPlane(wpos2, planes[1]) > -cullEps) ? 1.0f : 0.0f );
-			planeTest.z = (( DistanceFromPlane(wpos0, planes[2]) > -cullEps) ? 1.0f : 0.0f ) +
-							(( DistanceFromPlane(wpos1, planes[2]) > -cullEps) ? 1.0f : 0.0f ) +
-							(( DistanceFromPlane(wpos2, planes[2]) > -cullEps) ? 1.0f : 0.0f );
-			planeTest.w = (( DistanceFromPlane(wpos0, planes[3]) > -cullEps) ? 1.0f : 0.0f ) +
-							(( DistanceFromPlane(wpos1, planes[3]) > -cullEps) ? 1.0f : 0.0f ) +
-							(( DistanceFromPlane(wpos2, planes[3]) > -cullEps) ? 1.0f : 0.0f );
-			return !all (planeTest);
-		}
-
-		float4 DistanceBasedTess( float4 v0, float4 v1, float4 v2, float tess, float minDist, float maxDist, float4x4 o2w, float3 cameraPos )
-		{
-			float3 f;
-			f.x = CalcDistanceTessFactor (v0,minDist,maxDist,tess,o2w,cameraPos);
-			f.y = CalcDistanceTessFactor (v1,minDist,maxDist,tess,o2w,cameraPos);
-			f.z = CalcDistanceTessFactor (v2,minDist,maxDist,tess,o2w,cameraPos);
-
-			return CalcTriEdgeTessFactors (f);
-		}
-
-		float4 EdgeLengthBasedTess( float4 v0, float4 v1, float4 v2, float edgeLength, float4x4 o2w, float3 cameraPos, float4 scParams )
-		{
-			float3 pos0 = mul(o2w,v0).xyz;
-			float3 pos1 = mul(o2w,v1).xyz;
-			float3 pos2 = mul(o2w,v2).xyz;
-			float4 tess;
-			tess.x = CalcEdgeTessFactor (pos1, pos2, edgeLength, cameraPos, scParams);
-			tess.y = CalcEdgeTessFactor (pos2, pos0, edgeLength, cameraPos, scParams);
-			tess.z = CalcEdgeTessFactor (pos0, pos1, edgeLength, cameraPos, scParams);
-			tess.w = (tess.x + tess.y + tess.z) / 3.0f;
-			return tess;
-		}
-
-		float4 EdgeLengthBasedTessCull( float4 v0, float4 v1, float4 v2, float edgeLength, float maxDisplacement, float4x4 o2w, float3 cameraPos, float4 scParams, float4 planes[6] )
-		{
-			float3 pos0 = mul(o2w,v0).xyz;
-			float3 pos1 = mul(o2w,v1).xyz;
-			float3 pos2 = mul(o2w,v2).xyz;
-			float4 tess;
-
-			if (WorldViewFrustumCull(pos0, pos1, pos2, maxDisplacement, planes))
-			{
-				tess = 0.0f;
-			}
-			else
-			{
-				tess.x = CalcEdgeTessFactor (pos1, pos2, edgeLength, cameraPos, scParams);
-				tess.y = CalcEdgeTessFactor (pos2, pos0, edgeLength, cameraPos, scParams);
-				tess.z = CalcEdgeTessFactor (pos0, pos1, edgeLength, cameraPos, scParams);
-				tess.w = (tess.x + tess.y + tess.z) / 3.0f;
-			}
-			return tess;
-		}
-		#endif //ASE_TESS_FUNCS
 		ENDHLSL
 
-		
 		Pass
 		{
-			
+
 			Name "Forward"
 			Tags { "LightMode"="UniversalForwardOnly" }
 
@@ -196,8 +79,6 @@ Shader "BK/Impostor"
 			ZTest LEqual
 			Offset 0 , 0
 			ColorMask RGBA
-
-			
 
 			HLSLPROGRAM
 
@@ -208,13 +89,10 @@ Shader "BK/Impostor"
 			#pragma instancing_options renderinglayer
 			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile_fog
-			#define ASE_FOG 1
-			#define ASE_TRANSLUCENCY 1
+
 			#define _ALPHATEST_ON 1
 			#pragma shader_feature_local _ALPHATEST_ON
 			#define _NORMALMAP 1
-			#define ASE_SRP_VERSION 170003
-
 
 			#pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
 			#pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -222,11 +100,12 @@ Shader "BK/Impostor"
 			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
 			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
 			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+			#pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
 			#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
 			#pragma multi_compile_fragment _ _DBUFFER_MRT1 _DBUFFER_MRT2 _DBUFFER_MRT3
 			#pragma multi_compile _ _LIGHT_LAYERS
 			#pragma multi_compile_fragment _ _LIGHT_COOKIES
-			#pragma multi_compile _ _FORWARD_PLUS
+			#pragma multi_compile _ _CLUSTER_LIGHT_LOOP
 
 			#pragma multi_compile _ LIGHTMAP_SHADOW_MIXING
 			#pragma multi_compile _ SHADOWS_SHADOWMASK
@@ -238,10 +117,6 @@ Shader "BK/Impostor"
 
 			#pragma vertex vert
 			#pragma fragment frag
-
-			#if defined(_SPECULAR_SETUP) && defined(_ASE_LIGHTING_SIMPLE)
-				#define _SPECULAR_COLOR 1
-			#endif
 
 			#define SHADERPASS SHADERPASS_FORWARD
 
@@ -270,21 +145,8 @@ Shader "BK/Impostor"
 				#define ENABLE_TERRAIN_PERPIXEL_NORMAL
 			#endif
 
-			#define ASE_NEEDS_FRAG_WORLD_NORMAL
-			#define ASE_NEEDS_FRAG_WORLD_POSITION
-			#define ASE_NEEDS_FRAG_SCREEN_POSITION
-			#define ASE_NEEDS_FRAG_WORLD_VIEW_DIR
 			#pragma shader_feature_local _INVERTGRADIENT_ON
 			#pragma shader_feature_local _HIDESIDES_ON
-
-
-			#if defined(ASE_EARLY_Z_DEPTH_OPTIMIZE) && (SHADER_TARGET >= 45)
-				#define ASE_SV_DEPTH SV_DepthLessEqual
-				#define ASE_SV_POSITION_QUALIFIERS linear noperspective centroid
-			#else
-				#define ASE_SV_DEPTH SV_Depth
-				#define ASE_SV_POSITION_QUALIFIERS
-			#endif
 
 			struct Attributes
 			{
@@ -294,13 +156,13 @@ Shader "BK/Impostor"
 				float4 texcoord : TEXCOORD0;
 				float4 texcoord1 : TEXCOORD1;
 				float4 texcoord2 : TEXCOORD2;
-				float4 ase_color : COLOR;
+				float4 effectColor : COLOR;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 			};
 
 			struct PackedVaryings
 			{
-				ASE_SV_POSITION_QUALIFIERS float4 positionCS : SV_POSITION;
+				float4 positionCS : SV_POSITION;
 				float4 clipPosV : TEXCOORD0;
 				float4 lightmapUVOrVertexSH : TEXCOORD1;
 				half4 fogFactorAndVertexLight : TEXCOORD2;
@@ -312,11 +174,11 @@ Shader "BK/Impostor"
 				#endif
 				#if defined(DYNAMICLIGHTMAP_ON)
 					float2 dynamicLightmapUV : TEXCOORD7;
-				#endif	
+				#endif
 				#if defined(USE_APV_PROBE_OCCLUSION)
 					float4 probeOcclusion : TEXCOORD8;
 				#endif
-				float4 ase_texcoord9 : TEXCOORD9;
+				float4 effectTexcoord9 : TEXCOORD9;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -339,25 +201,12 @@ Shader "BK/Impostor"
 			float _WindTrunkContrast;
 			float _VertexOcclusionPower;
 			float _HidePower;
-			#ifdef ASE_TRANSMISSION
-				float _TransmissionShadow;
-			#endif
-			#ifdef ASE_TRANSLUCENCY
 				float _TransStrength;
 				float _TransNormal;
 				float _TransScattering;
 				float _TransDirect;
 				float _TransAmbient;
 				float _TransShadow;
-			#endif
-			#ifdef ASE_TESSELLATION
-				float _TessPhongStrength;
-				float _TessValue;
-				float _TessMin;
-				float _TessMax;
-				float _TessEdgeLength;
-				float _TessMaxDisp;
-			#endif
 			CBUFFER_END
 
 			#ifdef SCENEPICKINGPASS
@@ -374,11 +223,10 @@ Shader "BK/Impostor"
 			float WindBurstsSpeed;
 			float WindBurstsScale;
 			float WindBurstsPower;
-			sampler2D _Diffuse;
-			sampler2D _ColorVariationNoise;
-			sampler2D _Mask;
-			sampler2D _Normal;
-
+			TEXTURE2D(_Diffuse); SAMPLER(sampler_Diffuse);
+			TEXTURE2D(_ColorVariationNoise); SAMPLER(sampler_ColorVariationNoise);
+			TEXTURE2D(_Mask); SAMPLER(sampler_Mask);
+			TEXTURE2D(_Normal); SAMPLER(sampler_Normal);
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
 			float2 mod2D289( float2 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -407,7 +255,7 @@ Shader "BK/Impostor"
 				g.yz = a0.yz * x12.xz + h.yz * x12.yw;
 				return 130.0 * dot( m, g );
 			}
-			
+
 			float4 CalculateContrast( float contrastValue, float4 colorTarget )
 			{
 				float t = 0.5 * ( 1.0 - contrastValue );
@@ -427,7 +275,6 @@ Shader "BK/Impostor"
 				int r = y * 8 + x;
 				return dither[r] / 64; // same # of instructions as pre-dividing due to compiler magic
 			}
-			
 
 			PackedVaryings VertexFunction( Attributes input  )
 			{
@@ -438,39 +285,29 @@ Shader "BK/Impostor"
 
 				float temp_output_102_0 = ( _TimeParameters.x * WindSpeed );
 				float2 appendResult10_g2 = (float2(WindBurstsSpeed , WindBurstsSpeed));
-				float3 ase_worldPos = TransformObjectToWorld( (input.positionOS).xyz );
-				float2 appendResult11_g2 = (float2(ase_worldPos.x , ase_worldPos.z));
+				float3 effectWorldPos = TransformObjectToWorld( (input.positionOS).xyz );
+				float2 appendResult11_g2 = (float2(effectWorldPos.x , effectWorldPos.z));
 				float2 panner13_g2 = ( 1.0 * _Time.y * appendResult10_g2 + appendResult11_g2);
 				float simplePerlin2D17_g2 = snoise( panner13_g2*( WindBurstsScale / 100.0 ) );
 				simplePerlin2D17_g2 = simplePerlin2D17_g2*0.5 + 0.5;
 				float temp_output_129_0 = ( WindPower * ( simplePerlin2D17_g2 * WindBurstsPower ) );
-				float BaseWindColor288 = input.ase_color.g;
+				float BaseWindColor288 = input.effectColor.g;
 				float saferPower297 = abs( ( 1.0 - BaseWindColor288 ) );
 				float4 temp_cast_0 = (pow( saferPower297 , _WindTrunkPosition )).xxxx;
 				float4 temp_output_299_0 = saturate( CalculateContrast(_WindTrunkContrast,temp_cast_0) );
 				float3 appendResult113 = (float3(( ( sin( temp_output_102_0 ) * temp_output_129_0 ) * temp_output_299_0 ).r , 0.0 , ( ( cos( temp_output_102_0 ) * ( temp_output_129_0 * 0.5 ) ) * temp_output_299_0 ).r));
 				float3 BaseWind151 = ( appendResult113 * _WindMultiplier );
-				
-				output.ase_texcoord9.xy = input.texcoord.xy;
-				
-				//setting value to unused interpolator channels and avoid initialization warnings
-				output.ase_texcoord9.zw = 0;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					float3 defaultVertexValue = input.positionOS.xyz;
-				#else
+				output.effectTexcoord9.xy = input.texcoord.xy;
+
+				//setting value to unused interpolator channels and avoid initialization warnings
+				output.effectTexcoord9.zw = 0;
+
 					float3 defaultVertexValue = float3(0, 0, 0);
-				#endif
 
 				float3 vertexValue = BaseWind151;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					input.positionOS.xyz = vertexValue;
-				#else
 					input.positionOS.xyz += vertexValue;
-				#endif
-				input.normalOS = input.normalOS;
-				input.tangentOS = input.tangentOS;
 
 				VertexPositionInputs vertexInput = GetVertexPositionInputs( input.positionOS.xyz );
 				VertexNormalInputs normalInput = GetVertexNormalInputs( input.normalOS, input.tangentOS );
@@ -496,11 +333,7 @@ Shader "BK/Impostor"
 
 				half3 vertexLight = VertexLighting( vertexInput.positionWS, normalInput.normalWS );
 
-				#ifdef ASE_FOG
 					half fogFactor = ComputeFogFactor( vertexInput.positionCS.z );
-				#else
-					half fogFactor = 0;
-				#endif
 
 				output.fogFactorAndVertexLight = half4(fogFactor, vertexLight);
 
@@ -513,104 +346,14 @@ Shader "BK/Impostor"
 				return output;
 			}
 
-			#if defined(ASE_TESSELLATION)
-			struct VertexControl
-			{
-				float4 vertex : INTERNALTESSPOS;
-				float3 normalOS : NORMAL;
-				float4 tangentOS : TANGENT;
-				float4 texcoord : TEXCOORD0;
-				float4 texcoord1 : TEXCOORD1;
-				float4 texcoord2 : TEXCOORD2;
-				float4 ase_color : COLOR;
-
-				UNITY_VERTEX_INPUT_INSTANCE_ID
-			};
-
-			struct TessellationFactors
-			{
-				float edge[3] : SV_TessFactor;
-				float inside : SV_InsideTessFactor;
-			};
-
-			VertexControl vert ( Attributes input )
-			{
-				VertexControl output;
-				UNITY_SETUP_INSTANCE_ID(input);
-				UNITY_TRANSFER_INSTANCE_ID(input, output);
-				output.vertex = input.positionOS;
-				output.normalOS = input.normalOS;
-				output.tangentOS = input.tangentOS;
-				output.texcoord = input.texcoord;
-				output.texcoord1 = input.texcoord1;
-				output.texcoord2 = input.texcoord2;
-				output.ase_color = input.ase_color;
-				return output;
-			}
-
-			TessellationFactors TessellationFunction (InputPatch<VertexControl,3> input)
-			{
-				TessellationFactors output;
-				float4 tf = 1;
-				float tessValue = _TessValue; float tessMin = _TessMin; float tessMax = _TessMax;
-				float edgeLength = _TessEdgeLength; float tessMaxDisp = _TessMaxDisp;
-				#if defined(ASE_FIXED_TESSELLATION)
-				tf = FixedTess( tessValue );
-				#elif defined(ASE_DISTANCE_TESSELLATION)
-				tf = DistanceBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, tessValue, tessMin, tessMax, GetObjectToWorldMatrix(), _WorldSpaceCameraPos );
-				#elif defined(ASE_LENGTH_TESSELLATION)
-				tf = EdgeLengthBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams );
-				#elif defined(ASE_LENGTH_CULL_TESSELLATION)
-				tf = EdgeLengthBasedTessCull(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, tessMaxDisp, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams, unity_CameraWorldClipPlanes );
-				#endif
-				output.edge[0] = tf.x; output.edge[1] = tf.y; output.edge[2] = tf.z; output.inside = tf.w;
-				return output;
-			}
-
-			[domain("tri")]
-			[partitioning("fractional_odd")]
-			[outputtopology("triangle_cw")]
-			[patchconstantfunc("TessellationFunction")]
-			[outputcontrolpoints(3)]
-			VertexControl HullFunction(InputPatch<VertexControl, 3> patch, uint id : SV_OutputControlPointID)
-			{
-				return patch[id];
-			}
-
-			[domain("tri")]
-			PackedVaryings DomainFunction(TessellationFactors factors, OutputPatch<VertexControl, 3> patch, float3 bary : SV_DomainLocation)
-			{
-				Attributes output = (Attributes) 0;
-				output.positionOS = patch[0].vertex * bary.x + patch[1].vertex * bary.y + patch[2].vertex * bary.z;
-				output.normalOS = patch[0].normalOS * bary.x + patch[1].normalOS * bary.y + patch[2].normalOS * bary.z;
-				output.tangentOS = patch[0].tangentOS * bary.x + patch[1].tangentOS * bary.y + patch[2].tangentOS * bary.z;
-				output.texcoord = patch[0].texcoord * bary.x + patch[1].texcoord * bary.y + patch[2].texcoord * bary.z;
-				output.texcoord1 = patch[0].texcoord1 * bary.x + patch[1].texcoord1 * bary.y + patch[2].texcoord1 * bary.z;
-				output.texcoord2 = patch[0].texcoord2 * bary.x + patch[1].texcoord2 * bary.y + patch[2].texcoord2 * bary.z;
-				output.ase_color = patch[0].ase_color * bary.x + patch[1].ase_color * bary.y + patch[2].ase_color * bary.z;
-				#if defined(ASE_PHONG_TESSELLATION)
-				float3 pp[3];
-				for (int i = 0; i < 3; ++i)
-					pp[i] = output.positionOS.xyz - patch[i].normalOS * (dot(output.positionOS.xyz, patch[i].normalOS) - dot(patch[i].vertex.xyz, patch[i].normalOS));
-				float phongStrength = _TessPhongStrength;
-				output.positionOS.xyz = phongStrength * (pp[0]*bary.x + pp[1]*bary.y + pp[2]*bary.z) + (1.0f-phongStrength) * output.positionOS.xyz;
-				#endif
-				UNITY_TRANSFER_INSTANCE_ID(patch[0], output);
-				return VertexFunction(output);
-			}
-			#else
 			PackedVaryings vert ( Attributes input )
 			{
 				return VertexFunction( input );
 			}
-			#endif
 
 			half4 frag ( PackedVaryings input
-						#ifdef ASE_DEPTH_WRITE_ON
-						,out float outputDepth : ASE_SV_DEPTH
-						#endif
 						#ifdef _WRITE_RENDERING_LAYERS
-						, out float4 outRenderingLayers : SV_Target1
+						, out uint outRenderingLayers : SV_Target1
 						#endif
 						 ) : SV_Target
 			{
@@ -649,8 +392,8 @@ Shader "BK/Impostor"
 
 				WorldViewDirection = SafeNormalize( WorldViewDirection );
 
-				float2 uv_Diffuse = input.ase_texcoord9.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
-				float4 tex2DNode56 = tex2D( _Diffuse, uv_Diffuse );
+				float2 uv_Diffuse = input.effectTexcoord9.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
+				float4 tex2DNode56 = SAMPLE_TEXTURE2D(_Diffuse, sampler_Diffuse, uv_Diffuse );
 				#ifdef _INVERTGRADIENT_ON
 				float staticSwitch306 = ( 1.0 - WorldNormal.y );
 				#else
@@ -662,24 +405,24 @@ Shader "BK/Impostor"
 				float4 blendOpDest53 = _ColorVariation;
 				float4 lerpBlendMode53 = lerp(blendOpDest53,( blendOpDest53/ max( 1.0 - blendOpSrc53, 0.00001 ) ),_ColorVariationPower);
 				float2 appendResult71 = (float2(WorldPosition.x , WorldPosition.z));
-				float4 saferPower161 = abs( tex2D( _ColorVariationNoise, ( appendResult71 * ( _NoiseScale / 100.0 ) ) ) );
+				float4 saferPower161 = abs( SAMPLE_TEXTURE2D(_ColorVariationNoise, sampler_ColorVariationNoise, ( appendResult71 * ( _NoiseScale / 100.0 ) ) ) );
 				float4 lerpResult58 = lerp( lerpResult46 , ( saturate( lerpBlendMode53 )) , ( _ColorVariationPower * pow( saferPower161 , 3.0 ) ));
-				float2 uv_Mask = input.ase_texcoord9.xy * _Mask_ST.xy + _Mask_ST.zw;
-				float4 tex2DNode385 = tex2D( _Mask, uv_Mask );
+				float2 uv_Mask = input.effectTexcoord9.xy * _Mask_ST.xy + _Mask_ST.zw;
+				float4 tex2DNode385 = SAMPLE_TEXTURE2D(_Mask, sampler_Mask, uv_Mask );
 				float4 lerpResult386 = lerp( tex2DNode56 , lerpResult58 , ( _MainColor.a * tex2DNode385.b ));
 				float4 _Albedo339 = lerpResult386;
-				
-				float2 uv_Normal = input.ase_texcoord9.xy * _Normal_ST.xy + _Normal_ST.zw;
-				float3 unpack65 = UnpackNormalScale( tex2D( _Normal, uv_Normal ), _NormalPower );
+
+				float2 uv_Normal = input.effectTexcoord9.xy * _Normal_ST.xy + _Normal_ST.zw;
+				float3 unpack65 = UnpackNormalScale( SAMPLE_TEXTURE2D(_Normal, sampler_Normal, uv_Normal ), _NormalPower );
 				unpack65.z = lerp( 1, unpack65.z, saturate(_NormalPower) );
 				float3 _Normal342 = unpack65;
-				
+
 				float saferPower382 = abs( tex2DNode385.g );
-				
+
 				float _Opacity231 = tex2DNode56.a;
-				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
-				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
-				float2 clipScreen217 = abs( ase_screenPosNorm.xy ) * _ScreenParams.xy;
+				float4 effectScreenPosNorm = ScreenPos / ScreenPos.w;
+				effectScreenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? effectScreenPosNorm.z : effectScreenPosNorm.z * 0.5 + 0.5;
+				float2 clipScreen217 = abs( effectScreenPosNorm.xy ) * _ScreenParams.xy;
 				float dither217 = Dither8x8Bayer( fmod(clipScreen217.x, 8), fmod(clipScreen217.y, 8) );
 				float3 normalizeResult214 = normalize( cross( ddy( WorldPosition ) , ddx( WorldPosition ) ) );
 				float dotResult200 = dot( WorldViewDirection , normalizeResult214 );
@@ -691,9 +434,8 @@ Shader "BK/Impostor"
 				#else
 				float staticSwitch234 = _Opacity231;
 				#endif
-				
+
 				float3 temp_cast_1 = (1.0).xxx;
-				
 
 				float3 BaseColor = _Albedo339.rgb;
 				float3 Normal = _Normal342;
@@ -710,10 +452,6 @@ Shader "BK/Impostor"
 				float RefractionIndex = 1;
 				float3 Transmission = 1;
 				float3 Translucency = temp_cast_1;
-
-				#ifdef ASE_DEPTH_WRITE_ON
-					float DepthValue = input.positionCS.z;
-				#endif
 
 				#ifdef _CLEARCOAT
 					float CoatMask = 0;
@@ -750,9 +488,7 @@ Shader "BK/Impostor"
 					inputData.shadowCoord = float4(0, 0, 0, 0);
 				#endif
 
-				#ifdef ASE_FOG
 					inputData.fogCoord = input.fogFactorAndVertexLight.x;
-				#endif
 					inputData.vertexLighting = input.fogFactorAndVertexLight.yzw;
 
 				#if defined(ENABLE_TERRAIN_PERPIXEL_NORMAL)
@@ -774,10 +510,6 @@ Shader "BK/Impostor"
 				#else
 					inputData.bakedGI = SAMPLE_GI(input.lightmapUVOrVertexSH.xy, SH, inputData.normalWS);
 					inputData.shadowMask = SAMPLE_SHADOWMASK(input.lightmapUVOrVertexSH.xy);
-				#endif
-
-				#ifdef ASE_BAKEDGI
-					inputData.bakedGI = BakedGI;
 				#endif
 
 				inputData.normalizedScreenSpaceUV = NormalizedScreenSpaceUV;
@@ -814,55 +546,8 @@ Shader "BK/Impostor"
 					ApplyDecalToSurfaceData(input.positionCS, surfaceData, inputData);
 				#endif
 
-				#ifdef _ASE_LIGHTING_SIMPLE
-					half4 color = UniversalFragmentBlinnPhong( inputData, surfaceData);
-				#else
 					half4 color = UniversalFragmentPBR( inputData, surfaceData);
-				#endif
 
-				#ifdef ASE_TRANSMISSION
-				{
-					float shadow = _TransmissionShadow;
-
-					#define SUM_LIGHT_TRANSMISSION(Light)\
-						float3 atten = Light.color * Light.distanceAttenuation;\
-						atten = lerp( atten, atten * Light.shadowAttenuation, shadow );\
-						half3 transmission = max( 0, -dot( inputData.normalWS, Light.direction ) ) * atten * Transmission;\
-						color.rgb += BaseColor * transmission;
-
-					SUM_LIGHT_TRANSMISSION( GetMainLight( inputData.shadowCoord ) );
-
-					#if defined(_ADDITIONAL_LIGHTS)
-						uint meshRenderingLayers = GetMeshRenderingLayer();
-						uint pixelLightCount = GetAdditionalLightsCount();
-						#if USE_FORWARD_PLUS
-							[loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
-							{
-								FORWARD_PLUS_SUBTRACTIVE_LIGHT_CHECK
-
-								Light light = GetAdditionalLight(lightIndex, inputData.positionWS);
-								#ifdef _LIGHT_LAYERS
-								if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
-								#endif
-								{
-									SUM_LIGHT_TRANSMISSION( light );
-								}
-							}
-						#endif
-						LIGHT_LOOP_BEGIN( pixelLightCount )
-							Light light = GetAdditionalLight(lightIndex, inputData.positionWS);
-							#ifdef _LIGHT_LAYERS
-							if (IsMatchingLightLayer(light.layerMask, meshRenderingLayers))
-							#endif
-							{
-								SUM_LIGHT_TRANSMISSION( light );
-							}
-						LIGHT_LOOP_END
-					#endif
-				}
-				#endif
-
-				#ifdef ASE_TRANSLUCENCY
 				{
 					float shadow = _TransShadow;
 					float normal = _TransNormal;
@@ -884,10 +569,10 @@ Shader "BK/Impostor"
 					#if defined(_ADDITIONAL_LIGHTS)
 						uint meshRenderingLayers = GetMeshRenderingLayer();
 						uint pixelLightCount = GetAdditionalLightsCount();
-						#if USE_FORWARD_PLUS
+						#if USE_CLUSTER_LIGHT_LOOP
 							[loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
 							{
-								FORWARD_PLUS_SUBTRACTIVE_LIGHT_CHECK
+								CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
 
 								Light light = GetAdditionalLight(lightIndex, inputData.positionWS);
 								#ifdef _LIGHT_LAYERS
@@ -909,36 +594,15 @@ Shader "BK/Impostor"
 						LIGHT_LOOP_END
 					#endif
 				}
-				#endif
 
-				#ifdef ASE_REFRACTION
-					float4 projScreenPos = ScreenPos / ScreenPos.w;
-					float3 refractionOffset = ( RefractionIndex - 1.0 ) * mul( UNITY_MATRIX_V, float4( WorldNormal,0 ) ).xyz * ( 1.0 - dot( WorldNormal, WorldViewDirection ) );
-					projScreenPos.xy += refractionOffset.xy;
-					float3 refraction = SHADERGRAPH_SAMPLE_SCENE_COLOR( projScreenPos.xy ) * RefractionColor;
-					color.rgb = lerp( refraction, color.rgb, color.a );
-					color.a = 1;
-				#endif
-
-				#ifdef ASE_FINAL_COLOR_ALPHA_MULTIPLY
-					color.rgb *= color.a;
-				#endif
-
-				#ifdef ASE_FOG
 					#ifdef TERRAIN_SPLAT_ADDPASS
 						color.rgb = MixFogColor(color.rgb, half3( 0, 0, 0 ), input.fogFactorAndVertexLight.x );
 					#else
 						color.rgb = MixFog(color.rgb, input.fogFactorAndVertexLight.x);
 					#endif
-				#endif
-
-				#ifdef ASE_DEPTH_WRITE_ON
-					outputDepth = DepthValue;
-				#endif
 
 				#ifdef _WRITE_RENDERING_LAYERS
-					uint renderingLayers = GetMeshRenderingLayer();
-					outRenderingLayers = float4( EncodeMeshRenderingLayer( renderingLayers ), 0, 0, 0 );
+					outRenderingLayers = EncodeMeshRenderingLayer();
 				#endif
 
 				return color;
@@ -947,10 +611,9 @@ Shader "BK/Impostor"
 			ENDHLSL
 		}
 
-		
 		Pass
 		{
-			
+
 			Name "ShadowCaster"
 			Tags { "LightMode"="ShadowCaster" }
 
@@ -964,22 +627,15 @@ Shader "BK/Impostor"
 			#define _NORMAL_DROPOFF_TS 1
 			#pragma multi_compile_instancing
 			#pragma multi_compile _ LOD_FADE_CROSSFADE
-			#define ASE_FOG 1
-			#define ASE_TRANSLUCENCY 1
+
 			#define _ALPHATEST_ON 1
 			#pragma shader_feature_local _ALPHATEST_ON
 			#define _NORMALMAP 1
-			#define ASE_SRP_VERSION 170003
-
 
 			#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
 			#pragma vertex vert
 			#pragma fragment frag
-
-			#if defined(_SPECULAR_SETUP) && defined(_ASE_LIGHTING_SIMPLE)
-				#define _SPECULAR_COLOR 1
-			#endif
 
 			#define SHADERPASS SHADERPASS_SHADOWCASTER
 
@@ -1000,39 +656,23 @@ Shader "BK/Impostor"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             #endif
 
-			#define ASE_NEEDS_FRAG_SCREEN_POSITION
-			#define ASE_NEEDS_FRAG_WORLD_POSITION
 			#pragma shader_feature_local _HIDESIDES_ON
-
-
-			#if defined(ASE_EARLY_Z_DEPTH_OPTIMIZE) && (SHADER_TARGET >= 45)
-				#define ASE_SV_DEPTH SV_DepthLessEqual
-				#define ASE_SV_POSITION_QUALIFIERS linear noperspective centroid
-			#else
-				#define ASE_SV_DEPTH SV_Depth
-				#define ASE_SV_POSITION_QUALIFIERS
-			#endif
 
 			struct Attributes
 			{
 				float4 positionOS : POSITION;
 				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
+				float4 effectColor : COLOR;
+				float4 effectTexcoord : TEXCOORD0;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 			};
 
 			struct PackedVaryings
 			{
-				ASE_SV_POSITION_QUALIFIERS float4 positionCS : SV_POSITION;
+				float4 positionCS : SV_POSITION;
 				float4 clipPosV : TEXCOORD0;
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					float3 positionWS : TEXCOORD1;
-				#endif
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					float4 shadowCoord : TEXCOORD2;
-				#endif				
-				float4 ase_texcoord3 : TEXCOORD3;
+				float4 effectTexcoord3 : TEXCOORD3;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -1055,25 +695,12 @@ Shader "BK/Impostor"
 			float _WindTrunkContrast;
 			float _VertexOcclusionPower;
 			float _HidePower;
-			#ifdef ASE_TRANSMISSION
-				float _TransmissionShadow;
-			#endif
-			#ifdef ASE_TRANSLUCENCY
 				float _TransStrength;
 				float _TransNormal;
 				float _TransScattering;
 				float _TransDirect;
 				float _TransAmbient;
 				float _TransShadow;
-			#endif
-			#ifdef ASE_TESSELLATION
-				float _TessPhongStrength;
-				float _TessValue;
-				float _TessMin;
-				float _TessMax;
-				float _TessEdgeLength;
-				float _TessMaxDisp;
-			#endif
 			CBUFFER_END
 
 			#ifdef SCENEPICKINGPASS
@@ -1090,8 +717,7 @@ Shader "BK/Impostor"
 			float WindBurstsSpeed;
 			float WindBurstsScale;
 			float WindBurstsPower;
-			sampler2D _Diffuse;
-
+			TEXTURE2D(_Diffuse); SAMPLER(sampler_Diffuse);
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
 			float2 mod2D289( float2 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -1120,7 +746,7 @@ Shader "BK/Impostor"
 				g.yz = a0.yz * x12.xz + h.yz * x12.yw;
 				return 130.0 * dot( m, g );
 			}
-			
+
 			float4 CalculateContrast( float contrastValue, float4 colorTarget )
 			{
 				float t = 0.5 * ( 1.0 - contrastValue );
@@ -1140,7 +766,6 @@ Shader "BK/Impostor"
 				int r = y * 8 + x;
 				return dither[r] / 64; // same # of instructions as pre-dividing due to compiler magic
 			}
-			
 
 			float3 _LightDirection;
 			float3 _LightPosition;
@@ -1154,44 +779,32 @@ Shader "BK/Impostor"
 
 				float temp_output_102_0 = ( _TimeParameters.x * WindSpeed );
 				float2 appendResult10_g2 = (float2(WindBurstsSpeed , WindBurstsSpeed));
-				float3 ase_worldPos = TransformObjectToWorld( (input.positionOS).xyz );
-				float2 appendResult11_g2 = (float2(ase_worldPos.x , ase_worldPos.z));
+				float3 effectWorldPos = TransformObjectToWorld( (input.positionOS).xyz );
+				float2 appendResult11_g2 = (float2(effectWorldPos.x , effectWorldPos.z));
 				float2 panner13_g2 = ( 1.0 * _Time.y * appendResult10_g2 + appendResult11_g2);
 				float simplePerlin2D17_g2 = snoise( panner13_g2*( WindBurstsScale / 100.0 ) );
 				simplePerlin2D17_g2 = simplePerlin2D17_g2*0.5 + 0.5;
 				float temp_output_129_0 = ( WindPower * ( simplePerlin2D17_g2 * WindBurstsPower ) );
-				float BaseWindColor288 = input.ase_color.g;
+				float BaseWindColor288 = input.effectColor.g;
 				float saferPower297 = abs( ( 1.0 - BaseWindColor288 ) );
 				float4 temp_cast_0 = (pow( saferPower297 , _WindTrunkPosition )).xxxx;
 				float4 temp_output_299_0 = saturate( CalculateContrast(_WindTrunkContrast,temp_cast_0) );
 				float3 appendResult113 = (float3(( ( sin( temp_output_102_0 ) * temp_output_129_0 ) * temp_output_299_0 ).r , 0.0 , ( ( cos( temp_output_102_0 ) * ( temp_output_129_0 * 0.5 ) ) * temp_output_299_0 ).r));
 				float3 BaseWind151 = ( appendResult113 * _WindMultiplier );
-				
-				output.ase_texcoord3.xy = input.ase_texcoord.xy;
-				
-				//setting value to unused interpolator channels and avoid initialization warnings
-				output.ase_texcoord3.zw = 0;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					float3 defaultVertexValue = input.positionOS.xyz;
-				#else
+				output.effectTexcoord3.xy = input.effectTexcoord.xy;
+
+				//setting value to unused interpolator channels and avoid initialization warnings
+				output.effectTexcoord3.zw = 0;
+
 					float3 defaultVertexValue = float3(0, 0, 0);
-				#endif
 
 				float3 vertexValue = BaseWind151;
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					input.positionOS.xyz = vertexValue;
-				#else
 					input.positionOS.xyz += vertexValue;
-				#endif
-
-				input.normalOS = input.normalOS;
 
 				float3 positionWS = TransformObjectToWorld( input.positionOS.xyz );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					output.positionWS = positionWS;
-				#endif
 
 				float3 normalWS = TransformObjectToWorldDir(input.normalOS);
 
@@ -1209,137 +822,39 @@ Shader "BK/Impostor"
 					positionCS.z = max(positionCS.z, positionCS.w * UNITY_NEAR_CLIP_VALUE);
 				#endif
 
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					VertexPositionInputs vertexInput = (VertexPositionInputs)0;
-					vertexInput.positionWS = positionWS;
-					vertexInput.positionCS = positionCS;
-					output.shadowCoord = GetShadowCoord( vertexInput );
-				#endif
-
 				output.positionCS = positionCS;
 				output.clipPosV = positionCS;
 				return output;
 			}
 
-			#if defined(ASE_TESSELLATION)
-			struct VertexControl
-			{
-				float4 vertex : INTERNALTESSPOS;
-				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
-
-				UNITY_VERTEX_INPUT_INSTANCE_ID
-			};
-
-			struct TessellationFactors
-			{
-				float edge[3] : SV_TessFactor;
-				float inside : SV_InsideTessFactor;
-			};
-
-			VertexControl vert ( Attributes input )
-			{
-				VertexControl output;
-				UNITY_SETUP_INSTANCE_ID(input);
-				UNITY_TRANSFER_INSTANCE_ID(input, output);
-				output.vertex = input.positionOS;
-				output.normalOS = input.normalOS;
-				output.ase_color = input.ase_color;
-				output.ase_texcoord = input.ase_texcoord;
-				return output;
-			}
-
-			TessellationFactors TessellationFunction (InputPatch<VertexControl,3> input)
-			{
-				TessellationFactors output;
-				float4 tf = 1;
-				float tessValue = _TessValue; float tessMin = _TessMin; float tessMax = _TessMax;
-				float edgeLength = _TessEdgeLength; float tessMaxDisp = _TessMaxDisp;
-				#if defined(ASE_FIXED_TESSELLATION)
-				tf = FixedTess( tessValue );
-				#elif defined(ASE_DISTANCE_TESSELLATION)
-				tf = DistanceBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, tessValue, tessMin, tessMax, GetObjectToWorldMatrix(), _WorldSpaceCameraPos );
-				#elif defined(ASE_LENGTH_TESSELLATION)
-				tf = EdgeLengthBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams );
-				#elif defined(ASE_LENGTH_CULL_TESSELLATION)
-				tf = EdgeLengthBasedTessCull(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, tessMaxDisp, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams, unity_CameraWorldClipPlanes );
-				#endif
-				output.edge[0] = tf.x; output.edge[1] = tf.y; output.edge[2] = tf.z; output.inside = tf.w;
-				return output;
-			}
-
-			[domain("tri")]
-			[partitioning("fractional_odd")]
-			[outputtopology("triangle_cw")]
-			[patchconstantfunc("TessellationFunction")]
-			[outputcontrolpoints(3)]
-			VertexControl HullFunction(InputPatch<VertexControl, 3> patch, uint id : SV_OutputControlPointID)
-			{
-				return patch[id];
-			}
-
-			[domain("tri")]
-			PackedVaryings DomainFunction(TessellationFactors factors, OutputPatch<VertexControl, 3> patch, float3 bary : SV_DomainLocation)
-			{
-				Attributes output = (Attributes) 0;
-				output.positionOS = patch[0].vertex * bary.x + patch[1].vertex * bary.y + patch[2].vertex * bary.z;
-				output.normalOS = patch[0].normalOS * bary.x + patch[1].normalOS * bary.y + patch[2].normalOS * bary.z;
-				output.ase_color = patch[0].ase_color * bary.x + patch[1].ase_color * bary.y + patch[2].ase_color * bary.z;
-				output.ase_texcoord = patch[0].ase_texcoord * bary.x + patch[1].ase_texcoord * bary.y + patch[2].ase_texcoord * bary.z;
-				#if defined(ASE_PHONG_TESSELLATION)
-				float3 pp[3];
-				for (int i = 0; i < 3; ++i)
-					pp[i] = output.positionOS.xyz - patch[i].normalOS * (dot(output.positionOS.xyz, patch[i].normalOS) - dot(patch[i].vertex.xyz, patch[i].normalOS));
-				float phongStrength = _TessPhongStrength;
-				output.positionOS.xyz = phongStrength * (pp[0]*bary.x + pp[1]*bary.y + pp[2]*bary.z) + (1.0f-phongStrength) * output.positionOS.xyz;
-				#endif
-				UNITY_TRANSFER_INSTANCE_ID(patch[0], output);
-				return VertexFunction(output);
-			}
-			#else
 			PackedVaryings vert ( Attributes input )
 			{
 				return VertexFunction( input );
 			}
-			#endif
 
 			half4 frag(	PackedVaryings input
-						#ifdef ASE_DEPTH_WRITE_ON
-						,out float outputDepth : ASE_SV_DEPTH
-						#endif
 						 ) : SV_TARGET
 			{
 				UNITY_SETUP_INSTANCE_ID( input );
 				UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX( input );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					float3 WorldPosition = input.positionWS;
-				#endif
 
 				float4 ShadowCoords = float4( 0, 0, 0, 0 );
 				float4 ClipPos = input.clipPosV;
 				float4 ScreenPos = ComputeScreenPos( input.clipPosV );
 
-				#if defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
-						ShadowCoords = input.shadowCoord;
-					#elif defined(MAIN_LIGHT_CALCULATE_SHADOWS)
-						ShadowCoords = TransformWorldToShadowCoord( WorldPosition );
-					#endif
-				#endif
-
-				float2 uv_Diffuse = input.ase_texcoord3.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
-				float4 tex2DNode56 = tex2D( _Diffuse, uv_Diffuse );
+				float2 uv_Diffuse = input.effectTexcoord3.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
+				float4 tex2DNode56 = SAMPLE_TEXTURE2D(_Diffuse, sampler_Diffuse, uv_Diffuse );
 				float _Opacity231 = tex2DNode56.a;
-				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
-				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
-				float2 clipScreen217 = abs( ase_screenPosNorm.xy ) * _ScreenParams.xy;
+				float4 effectScreenPosNorm = ScreenPos / ScreenPos.w;
+				effectScreenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? effectScreenPosNorm.z : effectScreenPosNorm.z * 0.5 + 0.5;
+				float2 clipScreen217 = abs( effectScreenPosNorm.xy ) * _ScreenParams.xy;
 				float dither217 = Dither8x8Bayer( fmod(clipScreen217.x, 8), fmod(clipScreen217.y, 8) );
-				float3 ase_worldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
-				ase_worldViewDir = normalize(ase_worldViewDir);
+				float3 effectWorldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
+				effectWorldViewDir = normalize(effectWorldViewDir);
 				float3 normalizeResult214 = normalize( cross( ddy( WorldPosition ) , ddx( WorldPosition ) ) );
-				float dotResult200 = dot( ase_worldViewDir , normalizeResult214 );
+				float dotResult200 = dot( effectWorldViewDir , normalizeResult214 );
 				float clampResult222 = clamp( ( ( ( 1.0 - ( ( 1.0 - abs( dotResult200 ) ) * 2.0 ) ) * _Opacity231 ) * _HidePower ) , 0.0 , 1.0 );
 				dither217 = step( dither217, clampResult222 );
 				float OpacityDither205 = dither217;
@@ -1348,15 +863,10 @@ Shader "BK/Impostor"
 				#else
 				float staticSwitch234 = _Opacity231;
 				#endif
-				
 
 				float Alpha = staticSwitch234;
 				float AlphaClipThreshold = 0.5;
 				float AlphaClipThresholdShadow = 0.5;
-
-				#ifdef ASE_DEPTH_WRITE_ON
-					float DepthValue = input.positionCS.z;
-				#endif
 
 				#ifdef _ALPHATEST_ON
 					#ifdef _ALPHATEST_SHADOW_ON
@@ -1370,19 +880,14 @@ Shader "BK/Impostor"
 					LODFadeCrossFade( input.positionCS );
 				#endif
 
-				#ifdef ASE_DEPTH_WRITE_ON
-					outputDepth = DepthValue;
-				#endif
-
 				return 0;
 			}
 			ENDHLSL
 		}
 
-		
 		Pass
 		{
-			
+
 			Name "DepthOnly"
 			Tags { "LightMode"="DepthOnly" }
 
@@ -1395,20 +900,13 @@ Shader "BK/Impostor"
 			#define _NORMAL_DROPOFF_TS 1
 			#pragma multi_compile_instancing
 			#pragma multi_compile _ LOD_FADE_CROSSFADE
-			#define ASE_FOG 1
-			#define ASE_TRANSLUCENCY 1
+
 			#define _ALPHATEST_ON 1
 			#pragma shader_feature_local _ALPHATEST_ON
 			#define _NORMALMAP 1
-			#define ASE_SRP_VERSION 170003
-
 
 			#pragma vertex vert
 			#pragma fragment frag
-
-			#if defined(_SPECULAR_SETUP) && defined(_ASE_LIGHTING_SIMPLE)
-				#define _SPECULAR_COLOR 1
-			#endif
 
 			#define SHADERPASS SHADERPASS_DEPTHONLY
 
@@ -1428,39 +926,23 @@ Shader "BK/Impostor"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             #endif
 
-			#define ASE_NEEDS_FRAG_SCREEN_POSITION
-			#define ASE_NEEDS_FRAG_WORLD_POSITION
 			#pragma shader_feature_local _HIDESIDES_ON
-
-
-			#if defined(ASE_EARLY_Z_DEPTH_OPTIMIZE) && (SHADER_TARGET >= 45)
-				#define ASE_SV_DEPTH SV_DepthLessEqual
-				#define ASE_SV_POSITION_QUALIFIERS linear noperspective centroid
-			#else
-				#define ASE_SV_DEPTH SV_Depth
-				#define ASE_SV_POSITION_QUALIFIERS
-			#endif
 
 			struct Attributes
 			{
 				float4 positionOS : POSITION;
 				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
+				float4 effectColor : COLOR;
+				float4 effectTexcoord : TEXCOORD0;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 			};
 
 			struct PackedVaryings
 			{
-				ASE_SV_POSITION_QUALIFIERS float4 positionCS : SV_POSITION;
+				float4 positionCS : SV_POSITION;
 				float4 clipPosV : TEXCOORD0;
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 				float3 positionWS : TEXCOORD1;
-				#endif
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-				float4 shadowCoord : TEXCOORD2;
-				#endif
-				float4 ase_texcoord3 : TEXCOORD3;
+				float4 effectTexcoord3 : TEXCOORD3;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -1483,25 +965,12 @@ Shader "BK/Impostor"
 			float _WindTrunkContrast;
 			float _VertexOcclusionPower;
 			float _HidePower;
-			#ifdef ASE_TRANSMISSION
-				float _TransmissionShadow;
-			#endif
-			#ifdef ASE_TRANSLUCENCY
 				float _TransStrength;
 				float _TransNormal;
 				float _TransScattering;
 				float _TransDirect;
 				float _TransAmbient;
 				float _TransShadow;
-			#endif
-			#ifdef ASE_TESSELLATION
-				float _TessPhongStrength;
-				float _TessValue;
-				float _TessMin;
-				float _TessMax;
-				float _TessEdgeLength;
-				float _TessMaxDisp;
-			#endif
 			CBUFFER_END
 
 			#ifdef SCENEPICKINGPASS
@@ -1518,8 +987,7 @@ Shader "BK/Impostor"
 			float WindBurstsSpeed;
 			float WindBurstsScale;
 			float WindBurstsPower;
-			sampler2D _Diffuse;
-
+			TEXTURE2D(_Diffuse); SAMPLER(sampler_Diffuse);
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
 			float2 mod2D289( float2 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -1548,7 +1016,7 @@ Shader "BK/Impostor"
 				g.yz = a0.yz * x12.xz + h.yz * x12.yw;
 				return 130.0 * dot( m, g );
 			}
-			
+
 			float4 CalculateContrast( float contrastValue, float4 colorTarget )
 			{
 				float t = 0.5 * ( 1.0 - contrastValue );
@@ -1568,7 +1036,6 @@ Shader "BK/Impostor"
 				int r = y * 8 + x;
 				return dither[r] / 64; // same # of instructions as pre-dividing due to compiler magic
 			}
-			
 
 			PackedVaryings VertexFunction( Attributes input  )
 			{
@@ -1579,174 +1046,67 @@ Shader "BK/Impostor"
 
 				float temp_output_102_0 = ( _TimeParameters.x * WindSpeed );
 				float2 appendResult10_g2 = (float2(WindBurstsSpeed , WindBurstsSpeed));
-				float3 ase_worldPos = TransformObjectToWorld( (input.positionOS).xyz );
-				float2 appendResult11_g2 = (float2(ase_worldPos.x , ase_worldPos.z));
+				float3 effectWorldPos = TransformObjectToWorld( (input.positionOS).xyz );
+				float2 appendResult11_g2 = (float2(effectWorldPos.x , effectWorldPos.z));
 				float2 panner13_g2 = ( 1.0 * _Time.y * appendResult10_g2 + appendResult11_g2);
 				float simplePerlin2D17_g2 = snoise( panner13_g2*( WindBurstsScale / 100.0 ) );
 				simplePerlin2D17_g2 = simplePerlin2D17_g2*0.5 + 0.5;
 				float temp_output_129_0 = ( WindPower * ( simplePerlin2D17_g2 * WindBurstsPower ) );
-				float BaseWindColor288 = input.ase_color.g;
+				float BaseWindColor288 = input.effectColor.g;
 				float saferPower297 = abs( ( 1.0 - BaseWindColor288 ) );
 				float4 temp_cast_0 = (pow( saferPower297 , _WindTrunkPosition )).xxxx;
 				float4 temp_output_299_0 = saturate( CalculateContrast(_WindTrunkContrast,temp_cast_0) );
 				float3 appendResult113 = (float3(( ( sin( temp_output_102_0 ) * temp_output_129_0 ) * temp_output_299_0 ).r , 0.0 , ( ( cos( temp_output_102_0 ) * ( temp_output_129_0 * 0.5 ) ) * temp_output_299_0 ).r));
 				float3 BaseWind151 = ( appendResult113 * _WindMultiplier );
-				
-				output.ase_texcoord3.xy = input.ase_texcoord.xy;
-				
-				//setting value to unused interpolator channels and avoid initialization warnings
-				output.ase_texcoord3.zw = 0;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					float3 defaultVertexValue = input.positionOS.xyz;
-				#else
+				output.effectTexcoord3.xy = input.effectTexcoord.xy;
+
+				//setting value to unused interpolator channels and avoid initialization warnings
+				output.effectTexcoord3.zw = 0;
+
 					float3 defaultVertexValue = float3(0, 0, 0);
-				#endif
 
 				float3 vertexValue = BaseWind151;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					input.positionOS.xyz = vertexValue;
-				#else
 					input.positionOS.xyz += vertexValue;
-				#endif
-
-				input.normalOS = input.normalOS;
 
 				VertexPositionInputs vertexInput = GetVertexPositionInputs( input.positionOS.xyz );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					output.positionWS = vertexInput.positionWS;
-				#endif
-
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					output.shadowCoord = GetShadowCoord( vertexInput );
-				#endif
 
 				output.positionCS = vertexInput.positionCS;
 				output.clipPosV = vertexInput.positionCS;
 				return output;
 			}
 
-			#if defined(ASE_TESSELLATION)
-			struct VertexControl
-			{
-				float4 vertex : INTERNALTESSPOS;
-				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
-
-				UNITY_VERTEX_INPUT_INSTANCE_ID
-			};
-
-			struct TessellationFactors
-			{
-				float edge[3] : SV_TessFactor;
-				float inside : SV_InsideTessFactor;
-			};
-
-			VertexControl vert ( Attributes input )
-			{
-				VertexControl output;
-				UNITY_SETUP_INSTANCE_ID(input);
-				UNITY_TRANSFER_INSTANCE_ID(input, output);
-				output.vertex = input.positionOS;
-				output.normalOS = input.normalOS;
-				output.ase_color = input.ase_color;
-				output.ase_texcoord = input.ase_texcoord;
-				return output;
-			}
-
-			TessellationFactors TessellationFunction (InputPatch<VertexControl,3> input)
-			{
-				TessellationFactors output;
-				float4 tf = 1;
-				float tessValue = _TessValue; float tessMin = _TessMin; float tessMax = _TessMax;
-				float edgeLength = _TessEdgeLength; float tessMaxDisp = _TessMaxDisp;
-				#if defined(ASE_FIXED_TESSELLATION)
-				tf = FixedTess( tessValue );
-				#elif defined(ASE_DISTANCE_TESSELLATION)
-				tf = DistanceBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, tessValue, tessMin, tessMax, GetObjectToWorldMatrix(), _WorldSpaceCameraPos );
-				#elif defined(ASE_LENGTH_TESSELLATION)
-				tf = EdgeLengthBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams );
-				#elif defined(ASE_LENGTH_CULL_TESSELLATION)
-				tf = EdgeLengthBasedTessCull(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, tessMaxDisp, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams, unity_CameraWorldClipPlanes );
-				#endif
-				output.edge[0] = tf.x; output.edge[1] = tf.y; output.edge[2] = tf.z; output.inside = tf.w;
-				return output;
-			}
-
-			[domain("tri")]
-			[partitioning("fractional_odd")]
-			[outputtopology("triangle_cw")]
-			[patchconstantfunc("TessellationFunction")]
-			[outputcontrolpoints(3)]
-			VertexControl HullFunction(InputPatch<VertexControl, 3> patch, uint id : SV_OutputControlPointID)
-			{
-				return patch[id];
-			}
-
-			[domain("tri")]
-			PackedVaryings DomainFunction(TessellationFactors factors, OutputPatch<VertexControl, 3> patch, float3 bary : SV_DomainLocation)
-			{
-				Attributes output = (Attributes) 0;
-				output.positionOS = patch[0].vertex * bary.x + patch[1].vertex * bary.y + patch[2].vertex * bary.z;
-				output.normalOS = patch[0].normalOS * bary.x + patch[1].normalOS * bary.y + patch[2].normalOS * bary.z;
-				output.ase_color = patch[0].ase_color * bary.x + patch[1].ase_color * bary.y + patch[2].ase_color * bary.z;
-				output.ase_texcoord = patch[0].ase_texcoord * bary.x + patch[1].ase_texcoord * bary.y + patch[2].ase_texcoord * bary.z;
-				#if defined(ASE_PHONG_TESSELLATION)
-				float3 pp[3];
-				for (int i = 0; i < 3; ++i)
-					pp[i] = output.positionOS.xyz - patch[i].normalOS * (dot(output.positionOS.xyz, patch[i].normalOS) - dot(patch[i].vertex.xyz, patch[i].normalOS));
-				float phongStrength = _TessPhongStrength;
-				output.positionOS.xyz = phongStrength * (pp[0]*bary.x + pp[1]*bary.y + pp[2]*bary.z) + (1.0f-phongStrength) * output.positionOS.xyz;
-				#endif
-				UNITY_TRANSFER_INSTANCE_ID(patch[0], output);
-				return VertexFunction(output);
-			}
-			#else
 			PackedVaryings vert ( Attributes input )
 			{
 				return VertexFunction( input );
 			}
-			#endif
 
 			half4 frag(	PackedVaryings input
-						#ifdef ASE_DEPTH_WRITE_ON
-						,out float outputDepth : ASE_SV_DEPTH
-						#endif
 						 ) : SV_TARGET
 			{
 				UNITY_SETUP_INSTANCE_ID(input);
 				UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX( input );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 				float3 WorldPosition = input.positionWS;
-				#endif
 
 				float4 ShadowCoords = float4( 0, 0, 0, 0 );
 				float4 ClipPos = input.clipPosV;
 				float4 ScreenPos = ComputeScreenPos( input.clipPosV );
 
-				#if defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
-						ShadowCoords = input.shadowCoord;
-					#elif defined(MAIN_LIGHT_CALCULATE_SHADOWS)
-						ShadowCoords = TransformWorldToShadowCoord( WorldPosition );
-					#endif
-				#endif
-
-				float2 uv_Diffuse = input.ase_texcoord3.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
-				float4 tex2DNode56 = tex2D( _Diffuse, uv_Diffuse );
+				float2 uv_Diffuse = input.effectTexcoord3.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
+				float4 tex2DNode56 = SAMPLE_TEXTURE2D(_Diffuse, sampler_Diffuse, uv_Diffuse );
 				float _Opacity231 = tex2DNode56.a;
-				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
-				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
-				float2 clipScreen217 = abs( ase_screenPosNorm.xy ) * _ScreenParams.xy;
+				float4 effectScreenPosNorm = ScreenPos / ScreenPos.w;
+				effectScreenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? effectScreenPosNorm.z : effectScreenPosNorm.z * 0.5 + 0.5;
+				float2 clipScreen217 = abs( effectScreenPosNorm.xy ) * _ScreenParams.xy;
 				float dither217 = Dither8x8Bayer( fmod(clipScreen217.x, 8), fmod(clipScreen217.y, 8) );
-				float3 ase_worldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
-				ase_worldViewDir = normalize(ase_worldViewDir);
+				float3 effectWorldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
+				effectWorldViewDir = normalize(effectWorldViewDir);
 				float3 normalizeResult214 = normalize( cross( ddy( WorldPosition ) , ddx( WorldPosition ) ) );
-				float dotResult200 = dot( ase_worldViewDir , normalizeResult214 );
+				float dotResult200 = dot( effectWorldViewDir , normalizeResult214 );
 				float clampResult222 = clamp( ( ( ( 1.0 - ( ( 1.0 - abs( dotResult200 ) ) * 2.0 ) ) * _Opacity231 ) * _HidePower ) , 0.0 , 1.0 );
 				dither217 = step( dither217, clampResult222 );
 				float OpacityDither205 = dither217;
@@ -1755,14 +1115,9 @@ Shader "BK/Impostor"
 				#else
 				float staticSwitch234 = _Opacity231;
 				#endif
-				
 
 				float Alpha = staticSwitch234;
 				float AlphaClipThreshold = 0.5;
-
-				#ifdef ASE_DEPTH_WRITE_ON
-					float DepthValue = input.positionCS.z;
-				#endif
 
 				#ifdef _ALPHATEST_ON
 					clip(Alpha - AlphaClipThreshold);
@@ -1772,19 +1127,14 @@ Shader "BK/Impostor"
 					LODFadeCrossFade( input.positionCS );
 				#endif
 
-				#ifdef ASE_DEPTH_WRITE_ON
-					outputDepth = DepthValue;
-				#endif
-
 				return 0;
 			}
 			ENDHLSL
 		}
 
-		
 		Pass
 		{
-			
+
 			Name "Meta"
 			Tags { "LightMode"="Meta" }
 
@@ -1792,21 +1142,15 @@ Shader "BK/Impostor"
 
 			HLSLPROGRAM
 			#define _NORMAL_DROPOFF_TS 1
-			#define ASE_FOG 1
-			#define ASE_TRANSLUCENCY 1
+
 			#define _ALPHATEST_ON 1
 			#pragma shader_feature_local _ALPHATEST_ON
 			#define _NORMALMAP 1
-			#define ASE_SRP_VERSION 170003
 
 			#pragma shader_feature EDITOR_VISUALIZATION
 
 			#pragma vertex vert
 			#pragma fragment frag
-
-			#if defined(_SPECULAR_SETUP) && defined(_ASE_LIGHTING_SIMPLE)
-				#define _SPECULAR_COLOR 1
-			#endif
 
 			#define SHADERPASS SHADERPASS_META
 
@@ -1823,11 +1167,8 @@ Shader "BK/Impostor"
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MetaInput.hlsl"
 			#include "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/ShaderPass.hlsl"
 
-			#define ASE_NEEDS_VERT_NORMAL
-			#define ASE_NEEDS_FRAG_WORLD_POSITION
 			#pragma shader_feature_local _INVERTGRADIENT_ON
 			#pragma shader_feature_local _HIDESIDES_ON
-
 
 			struct Attributes
 			{
@@ -1836,26 +1177,21 @@ Shader "BK/Impostor"
 				float4 texcoord0 : TEXCOORD0;
 				float4 texcoord1 : TEXCOORD1;
 				float4 texcoord2 : TEXCOORD2;
-				float4 ase_color : COLOR;
+				float4 effectColor : COLOR;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 			};
 
 			struct PackedVaryings
 			{
 				float4 positionCS : SV_POSITION;
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					float3 positionWS : TEXCOORD0;
-				#endif
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					float4 shadowCoord : TEXCOORD1;
-				#endif
 				#ifdef EDITOR_VISUALIZATION
 					float4 VizUV : TEXCOORD2;
 					float4 LightCoord : TEXCOORD3;
 				#endif
-				float4 ase_texcoord4 : TEXCOORD4;
-				float4 ase_texcoord5 : TEXCOORD5;
-				float4 ase_texcoord6 : TEXCOORD6;
+				float4 effectTexcoord4 : TEXCOORD4;
+				float4 effectTexcoord5 : TEXCOORD5;
+				float4 effectTexcoord6 : TEXCOORD6;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -1878,25 +1214,12 @@ Shader "BK/Impostor"
 			float _WindTrunkContrast;
 			float _VertexOcclusionPower;
 			float _HidePower;
-			#ifdef ASE_TRANSMISSION
-				float _TransmissionShadow;
-			#endif
-			#ifdef ASE_TRANSLUCENCY
 				float _TransStrength;
 				float _TransNormal;
 				float _TransScattering;
 				float _TransDirect;
 				float _TransAmbient;
 				float _TransShadow;
-			#endif
-			#ifdef ASE_TESSELLATION
-				float _TessPhongStrength;
-				float _TessValue;
-				float _TessMin;
-				float _TessMax;
-				float _TessEdgeLength;
-				float _TessMaxDisp;
-			#endif
 			CBUFFER_END
 
 			#ifdef SCENEPICKINGPASS
@@ -1913,10 +1236,9 @@ Shader "BK/Impostor"
 			float WindBurstsSpeed;
 			float WindBurstsScale;
 			float WindBurstsPower;
-			sampler2D _Diffuse;
-			sampler2D _ColorVariationNoise;
-			sampler2D _Mask;
-
+			TEXTURE2D(_Diffuse); SAMPLER(sampler_Diffuse);
+			TEXTURE2D(_ColorVariationNoise); SAMPLER(sampler_ColorVariationNoise);
+			TEXTURE2D(_Mask); SAMPLER(sampler_Mask);
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
 			float2 mod2D289( float2 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -1945,7 +1267,7 @@ Shader "BK/Impostor"
 				g.yz = a0.yz * x12.xz + h.yz * x12.yw;
 				return 130.0 * dot( m, g );
 			}
-			
+
 			float4 CalculateContrast( float contrastValue, float4 colorTarget )
 			{
 				float t = 0.5 * ( 1.0 - contrastValue );
@@ -1965,7 +1287,6 @@ Shader "BK/Impostor"
 				int r = y * 8 + x;
 				return dither[r] / 64; // same # of instructions as pre-dividing due to compiler magic
 			}
-			
 
 			PackedVaryings VertexFunction( Attributes input  )
 			{
@@ -1976,53 +1297,41 @@ Shader "BK/Impostor"
 
 				float temp_output_102_0 = ( _TimeParameters.x * WindSpeed );
 				float2 appendResult10_g2 = (float2(WindBurstsSpeed , WindBurstsSpeed));
-				float3 ase_worldPos = TransformObjectToWorld( (input.positionOS).xyz );
-				float2 appendResult11_g2 = (float2(ase_worldPos.x , ase_worldPos.z));
+				float3 effectWorldPos = TransformObjectToWorld( (input.positionOS).xyz );
+				float2 appendResult11_g2 = (float2(effectWorldPos.x , effectWorldPos.z));
 				float2 panner13_g2 = ( 1.0 * _Time.y * appendResult10_g2 + appendResult11_g2);
 				float simplePerlin2D17_g2 = snoise( panner13_g2*( WindBurstsScale / 100.0 ) );
 				simplePerlin2D17_g2 = simplePerlin2D17_g2*0.5 + 0.5;
 				float temp_output_129_0 = ( WindPower * ( simplePerlin2D17_g2 * WindBurstsPower ) );
-				float BaseWindColor288 = input.ase_color.g;
+				float BaseWindColor288 = input.effectColor.g;
 				float saferPower297 = abs( ( 1.0 - BaseWindColor288 ) );
 				float4 temp_cast_0 = (pow( saferPower297 , _WindTrunkPosition )).xxxx;
 				float4 temp_output_299_0 = saturate( CalculateContrast(_WindTrunkContrast,temp_cast_0) );
 				float3 appendResult113 = (float3(( ( sin( temp_output_102_0 ) * temp_output_129_0 ) * temp_output_299_0 ).r , 0.0 , ( ( cos( temp_output_102_0 ) * ( temp_output_129_0 * 0.5 ) ) * temp_output_299_0 ).r));
 				float3 BaseWind151 = ( appendResult113 * _WindMultiplier );
-				
-				float3 ase_worldNormal = TransformObjectToWorldNormal(input.normalOS);
-				output.ase_texcoord5.xyz = ase_worldNormal;
-				
-				float4 ase_clipPos = TransformObjectToHClip((input.positionOS).xyz);
-				float4 screenPos = ComputeScreenPos(ase_clipPos);
-				output.ase_texcoord6 = screenPos;
-				
-				output.ase_texcoord4.xy = input.texcoord0.xy;
-				
-				//setting value to unused interpolator channels and avoid initialization warnings
-				output.ase_texcoord4.zw = 0;
-				output.ase_texcoord5.w = 0;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					float3 defaultVertexValue = input.positionOS.xyz;
-				#else
+				float3 effectWorldNormal = TransformObjectToWorldNormal(input.normalOS);
+				output.effectTexcoord5.xyz = effectWorldNormal;
+
+				float4 effectClipPos = TransformObjectToHClip((input.positionOS).xyz);
+				float4 screenPos = ComputeScreenPos(effectClipPos);
+				output.effectTexcoord6 = screenPos;
+
+				output.effectTexcoord4.xy = input.texcoord0.xy;
+
+				//setting value to unused interpolator channels and avoid initialization warnings
+				output.effectTexcoord4.zw = 0;
+				output.effectTexcoord5.w = 0;
+
 					float3 defaultVertexValue = float3(0, 0, 0);
-				#endif
 
 				float3 vertexValue = BaseWind151;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					input.positionOS.xyz = vertexValue;
-				#else
 					input.positionOS.xyz += vertexValue;
-				#endif
-
-				input.normalOS = input.normalOS;
 
 				float3 positionWS = TransformObjectToWorld( input.positionOS.xyz );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					output.positionWS = positionWS;
-				#endif
 
 				output.positionCS = MetaVertexPosition( input.positionOS, input.texcoord1.xy, input.texcoord1.xy, unity_LightmapST, unity_DynamicLightmapST );
 
@@ -2034,131 +1343,30 @@ Shader "BK/Impostor"
 					output.LightCoord = LightCoord;
 				#endif
 
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					VertexPositionInputs vertexInput = (VertexPositionInputs)0;
-					vertexInput.positionWS = positionWS;
-					vertexInput.positionCS = output.positionCS;
-					output.shadowCoord = GetShadowCoord( vertexInput );
-				#endif
-
 				return output;
 			}
 
-			#if defined(ASE_TESSELLATION)
-			struct VertexControl
-			{
-				float4 vertex : INTERNALTESSPOS;
-				float3 normalOS : NORMAL;
-				float4 texcoord0 : TEXCOORD0;
-				float4 texcoord1 : TEXCOORD1;
-				float4 texcoord2 : TEXCOORD2;
-				float4 ase_color : COLOR;
-
-				UNITY_VERTEX_INPUT_INSTANCE_ID
-			};
-
-			struct TessellationFactors
-			{
-				float edge[3] : SV_TessFactor;
-				float inside : SV_InsideTessFactor;
-			};
-
-			VertexControl vert ( Attributes input )
-			{
-				VertexControl output;
-				UNITY_SETUP_INSTANCE_ID(input);
-				UNITY_TRANSFER_INSTANCE_ID(input, output);
-				output.vertex = input.positionOS;
-				output.normalOS = input.normalOS;
-				output.texcoord0 = input.texcoord0;
-				output.texcoord1 = input.texcoord1;
-				output.texcoord2 = input.texcoord2;
-				output.ase_color = input.ase_color;
-				return output;
-			}
-
-			TessellationFactors TessellationFunction (InputPatch<VertexControl,3> input)
-			{
-				TessellationFactors output;
-				float4 tf = 1;
-				float tessValue = _TessValue; float tessMin = _TessMin; float tessMax = _TessMax;
-				float edgeLength = _TessEdgeLength; float tessMaxDisp = _TessMaxDisp;
-				#if defined(ASE_FIXED_TESSELLATION)
-				tf = FixedTess( tessValue );
-				#elif defined(ASE_DISTANCE_TESSELLATION)
-				tf = DistanceBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, tessValue, tessMin, tessMax, GetObjectToWorldMatrix(), _WorldSpaceCameraPos );
-				#elif defined(ASE_LENGTH_TESSELLATION)
-				tf = EdgeLengthBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams );
-				#elif defined(ASE_LENGTH_CULL_TESSELLATION)
-				tf = EdgeLengthBasedTessCull(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, tessMaxDisp, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams, unity_CameraWorldClipPlanes );
-				#endif
-				output.edge[0] = tf.x; output.edge[1] = tf.y; output.edge[2] = tf.z; output.inside = tf.w;
-				return output;
-			}
-
-			[domain("tri")]
-			[partitioning("fractional_odd")]
-			[outputtopology("triangle_cw")]
-			[patchconstantfunc("TessellationFunction")]
-			[outputcontrolpoints(3)]
-			VertexControl HullFunction(InputPatch<VertexControl, 3> patch, uint id : SV_OutputControlPointID)
-			{
-				return patch[id];
-			}
-
-			[domain("tri")]
-			PackedVaryings DomainFunction(TessellationFactors factors, OutputPatch<VertexControl, 3> patch, float3 bary : SV_DomainLocation)
-			{
-				Attributes output = (Attributes) 0;
-				output.positionOS = patch[0].vertex * bary.x + patch[1].vertex * bary.y + patch[2].vertex * bary.z;
-				output.normalOS = patch[0].normalOS * bary.x + patch[1].normalOS * bary.y + patch[2].normalOS * bary.z;
-				output.texcoord0 = patch[0].texcoord0 * bary.x + patch[1].texcoord0 * bary.y + patch[2].texcoord0 * bary.z;
-				output.texcoord1 = patch[0].texcoord1 * bary.x + patch[1].texcoord1 * bary.y + patch[2].texcoord1 * bary.z;
-				output.texcoord2 = patch[0].texcoord2 * bary.x + patch[1].texcoord2 * bary.y + patch[2].texcoord2 * bary.z;
-				output.ase_color = patch[0].ase_color * bary.x + patch[1].ase_color * bary.y + patch[2].ase_color * bary.z;
-				#if defined(ASE_PHONG_TESSELLATION)
-				float3 pp[3];
-				for (int i = 0; i < 3; ++i)
-					pp[i] = output.positionOS.xyz - patch[i].normalOS * (dot(output.positionOS.xyz, patch[i].normalOS) - dot(patch[i].vertex.xyz, patch[i].normalOS));
-				float phongStrength = _TessPhongStrength;
-				output.positionOS.xyz = phongStrength * (pp[0]*bary.x + pp[1]*bary.y + pp[2]*bary.z) + (1.0f-phongStrength) * output.positionOS.xyz;
-				#endif
-				UNITY_TRANSFER_INSTANCE_ID(patch[0], output);
-				return VertexFunction(output);
-			}
-			#else
 			PackedVaryings vert ( Attributes input )
 			{
 				return VertexFunction( input );
 			}
-			#endif
 
 			half4 frag(PackedVaryings input  ) : SV_TARGET
 			{
 				UNITY_SETUP_INSTANCE_ID(input);
 				UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX( input );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					float3 WorldPosition = input.positionWS;
-				#endif
 
 				float4 ShadowCoords = float4( 0, 0, 0, 0 );
 
-				#if defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
-						ShadowCoords = input.shadowCoord;
-					#elif defined(MAIN_LIGHT_CALCULATE_SHADOWS)
-						ShadowCoords = TransformWorldToShadowCoord( WorldPosition );
-					#endif
-				#endif
-
-				float2 uv_Diffuse = input.ase_texcoord4.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
-				float4 tex2DNode56 = tex2D( _Diffuse, uv_Diffuse );
-				float3 ase_worldNormal = input.ase_texcoord5.xyz;
+				float2 uv_Diffuse = input.effectTexcoord4.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
+				float4 tex2DNode56 = SAMPLE_TEXTURE2D(_Diffuse, sampler_Diffuse, uv_Diffuse );
+				float3 effectWorldNormal = input.effectTexcoord5.xyz;
 				#ifdef _INVERTGRADIENT_ON
-				float staticSwitch306 = ( 1.0 - ase_worldNormal.y );
+				float staticSwitch306 = ( 1.0 - effectWorldNormal.y );
 				#else
-				float staticSwitch306 = ase_worldNormal.y;
+				float staticSwitch306 = effectWorldNormal.y;
 				#endif
 				float clampResult39 = clamp( ( ( staticSwitch306 + (-2.0 + (_GradientPosition - 0.0) * (1.0 - -2.0) / (1.0 - 0.0)) ) / _GradientFalloff ) , 0.0 , 1.0 );
 				float4 lerpResult46 = lerp( _MainColor , _GradientColor , clampResult39);
@@ -2166,23 +1374,23 @@ Shader "BK/Impostor"
 				float4 blendOpDest53 = _ColorVariation;
 				float4 lerpBlendMode53 = lerp(blendOpDest53,( blendOpDest53/ max( 1.0 - blendOpSrc53, 0.00001 ) ),_ColorVariationPower);
 				float2 appendResult71 = (float2(WorldPosition.x , WorldPosition.z));
-				float4 saferPower161 = abs( tex2D( _ColorVariationNoise, ( appendResult71 * ( _NoiseScale / 100.0 ) ) ) );
+				float4 saferPower161 = abs( SAMPLE_TEXTURE2D(_ColorVariationNoise, sampler_ColorVariationNoise, ( appendResult71 * ( _NoiseScale / 100.0 ) ) ) );
 				float4 lerpResult58 = lerp( lerpResult46 , ( saturate( lerpBlendMode53 )) , ( _ColorVariationPower * pow( saferPower161 , 3.0 ) ));
-				float2 uv_Mask = input.ase_texcoord4.xy * _Mask_ST.xy + _Mask_ST.zw;
-				float4 tex2DNode385 = tex2D( _Mask, uv_Mask );
+				float2 uv_Mask = input.effectTexcoord4.xy * _Mask_ST.xy + _Mask_ST.zw;
+				float4 tex2DNode385 = SAMPLE_TEXTURE2D(_Mask, sampler_Mask, uv_Mask );
 				float4 lerpResult386 = lerp( tex2DNode56 , lerpResult58 , ( _MainColor.a * tex2DNode385.b ));
 				float4 _Albedo339 = lerpResult386;
-				
+
 				float _Opacity231 = tex2DNode56.a;
-				float4 screenPos = input.ase_texcoord6;
-				float4 ase_screenPosNorm = screenPos / screenPos.w;
-				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
-				float2 clipScreen217 = abs( ase_screenPosNorm.xy ) * _ScreenParams.xy;
+				float4 screenPos = input.effectTexcoord6;
+				float4 effectScreenPosNorm = screenPos / screenPos.w;
+				effectScreenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? effectScreenPosNorm.z : effectScreenPosNorm.z * 0.5 + 0.5;
+				float2 clipScreen217 = abs( effectScreenPosNorm.xy ) * _ScreenParams.xy;
 				float dither217 = Dither8x8Bayer( fmod(clipScreen217.x, 8), fmod(clipScreen217.y, 8) );
-				float3 ase_worldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
-				ase_worldViewDir = normalize(ase_worldViewDir);
+				float3 effectWorldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
+				effectWorldViewDir = normalize(effectWorldViewDir);
 				float3 normalizeResult214 = normalize( cross( ddy( WorldPosition ) , ddx( WorldPosition ) ) );
-				float dotResult200 = dot( ase_worldViewDir , normalizeResult214 );
+				float dotResult200 = dot( effectWorldViewDir , normalizeResult214 );
 				float clampResult222 = clamp( ( ( ( 1.0 - ( ( 1.0 - abs( dotResult200 ) ) * 2.0 ) ) * _Opacity231 ) * _HidePower ) , 0.0 , 1.0 );
 				dither217 = step( dither217, clampResult222 );
 				float OpacityDither205 = dither217;
@@ -2191,7 +1399,6 @@ Shader "BK/Impostor"
 				#else
 				float staticSwitch234 = _Opacity231;
 				#endif
-				
 
 				float3 BaseColor = _Albedo339.rgb;
 				float3 Emission = 0;
@@ -2215,10 +1422,9 @@ Shader "BK/Impostor"
 			ENDHLSL
 		}
 
-		
 		Pass
 		{
-			
+
 			Name "Universal2D"
 			Tags { "LightMode"="Universal2D" }
 
@@ -2231,20 +1437,13 @@ Shader "BK/Impostor"
 			HLSLPROGRAM
 
 			#define _NORMAL_DROPOFF_TS 1
-			#define ASE_FOG 1
-			#define ASE_TRANSLUCENCY 1
+
 			#define _ALPHATEST_ON 1
 			#pragma shader_feature_local _ALPHATEST_ON
 			#define _NORMALMAP 1
-			#define ASE_SRP_VERSION 170003
-
 
 			#pragma vertex vert
 			#pragma fragment frag
-
-			#if defined(_SPECULAR_SETUP) && defined(_ASE_LIGHTING_SIMPLE)
-				#define _SPECULAR_COLOR 1
-			#endif
 
 			#define SHADERPASS SHADERPASS_2D
 
@@ -2260,33 +1459,25 @@ Shader "BK/Impostor"
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ShaderGraphFunctions.hlsl"
 			#include "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/ShaderPass.hlsl"
 
-			#define ASE_NEEDS_VERT_NORMAL
-			#define ASE_NEEDS_FRAG_WORLD_POSITION
 			#pragma shader_feature_local _INVERTGRADIENT_ON
 			#pragma shader_feature_local _HIDESIDES_ON
-
 
 			struct Attributes
 			{
 				float4 positionOS : POSITION;
 				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
+				float4 effectColor : COLOR;
+				float4 effectTexcoord : TEXCOORD0;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 			};
 
 			struct PackedVaryings
 			{
 				float4 positionCS : SV_POSITION;
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					float3 positionWS : TEXCOORD0;
-				#endif
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					float4 shadowCoord : TEXCOORD1;
-				#endif
-				float4 ase_texcoord2 : TEXCOORD2;
-				float4 ase_texcoord3 : TEXCOORD3;
-				float4 ase_texcoord4 : TEXCOORD4;
+				float4 effectTexcoord2 : TEXCOORD2;
+				float4 effectTexcoord3 : TEXCOORD3;
+				float4 effectTexcoord4 : TEXCOORD4;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -2309,25 +1500,12 @@ Shader "BK/Impostor"
 			float _WindTrunkContrast;
 			float _VertexOcclusionPower;
 			float _HidePower;
-			#ifdef ASE_TRANSMISSION
-				float _TransmissionShadow;
-			#endif
-			#ifdef ASE_TRANSLUCENCY
 				float _TransStrength;
 				float _TransNormal;
 				float _TransScattering;
 				float _TransDirect;
 				float _TransAmbient;
 				float _TransShadow;
-			#endif
-			#ifdef ASE_TESSELLATION
-				float _TessPhongStrength;
-				float _TessValue;
-				float _TessMin;
-				float _TessMax;
-				float _TessEdgeLength;
-				float _TessMaxDisp;
-			#endif
 			CBUFFER_END
 
 			#ifdef SCENEPICKINGPASS
@@ -2344,10 +1522,9 @@ Shader "BK/Impostor"
 			float WindBurstsSpeed;
 			float WindBurstsScale;
 			float WindBurstsPower;
-			sampler2D _Diffuse;
-			sampler2D _ColorVariationNoise;
-			sampler2D _Mask;
-
+			TEXTURE2D(_Diffuse); SAMPLER(sampler_Diffuse);
+			TEXTURE2D(_ColorVariationNoise); SAMPLER(sampler_ColorVariationNoise);
+			TEXTURE2D(_Mask); SAMPLER(sampler_Mask);
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
 			float2 mod2D289( float2 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -2376,7 +1553,7 @@ Shader "BK/Impostor"
 				g.yz = a0.yz * x12.xz + h.yz * x12.yw;
 				return 130.0 * dot( m, g );
 			}
-			
+
 			float4 CalculateContrast( float contrastValue, float4 colorTarget )
 			{
 				float t = 0.5 * ( 1.0 - contrastValue );
@@ -2396,7 +1573,6 @@ Shader "BK/Impostor"
 				int r = y * 8 + x;
 				return dither[r] / 64; // same # of instructions as pre-dividing due to compiler magic
 			}
-			
 
 			PackedVaryings VertexFunction( Attributes input  )
 			{
@@ -2407,172 +1583,68 @@ Shader "BK/Impostor"
 
 				float temp_output_102_0 = ( _TimeParameters.x * WindSpeed );
 				float2 appendResult10_g2 = (float2(WindBurstsSpeed , WindBurstsSpeed));
-				float3 ase_worldPos = TransformObjectToWorld( (input.positionOS).xyz );
-				float2 appendResult11_g2 = (float2(ase_worldPos.x , ase_worldPos.z));
+				float3 effectWorldPos = TransformObjectToWorld( (input.positionOS).xyz );
+				float2 appendResult11_g2 = (float2(effectWorldPos.x , effectWorldPos.z));
 				float2 panner13_g2 = ( 1.0 * _Time.y * appendResult10_g2 + appendResult11_g2);
 				float simplePerlin2D17_g2 = snoise( panner13_g2*( WindBurstsScale / 100.0 ) );
 				simplePerlin2D17_g2 = simplePerlin2D17_g2*0.5 + 0.5;
 				float temp_output_129_0 = ( WindPower * ( simplePerlin2D17_g2 * WindBurstsPower ) );
-				float BaseWindColor288 = input.ase_color.g;
+				float BaseWindColor288 = input.effectColor.g;
 				float saferPower297 = abs( ( 1.0 - BaseWindColor288 ) );
 				float4 temp_cast_0 = (pow( saferPower297 , _WindTrunkPosition )).xxxx;
 				float4 temp_output_299_0 = saturate( CalculateContrast(_WindTrunkContrast,temp_cast_0) );
 				float3 appendResult113 = (float3(( ( sin( temp_output_102_0 ) * temp_output_129_0 ) * temp_output_299_0 ).r , 0.0 , ( ( cos( temp_output_102_0 ) * ( temp_output_129_0 * 0.5 ) ) * temp_output_299_0 ).r));
 				float3 BaseWind151 = ( appendResult113 * _WindMultiplier );
-				
-				float3 ase_worldNormal = TransformObjectToWorldNormal(input.normalOS);
-				output.ase_texcoord3.xyz = ase_worldNormal;
-				
-				float4 ase_clipPos = TransformObjectToHClip((input.positionOS).xyz);
-				float4 screenPos = ComputeScreenPos(ase_clipPos);
-				output.ase_texcoord4 = screenPos;
-				
-				output.ase_texcoord2.xy = input.ase_texcoord.xy;
-				
-				//setting value to unused interpolator channels and avoid initialization warnings
-				output.ase_texcoord2.zw = 0;
-				output.ase_texcoord3.w = 0;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					float3 defaultVertexValue = input.positionOS.xyz;
-				#else
+				float3 effectWorldNormal = TransformObjectToWorldNormal(input.normalOS);
+				output.effectTexcoord3.xyz = effectWorldNormal;
+
+				float4 effectClipPos = TransformObjectToHClip((input.positionOS).xyz);
+				float4 screenPos = ComputeScreenPos(effectClipPos);
+				output.effectTexcoord4 = screenPos;
+
+				output.effectTexcoord2.xy = input.effectTexcoord.xy;
+
+				//setting value to unused interpolator channels and avoid initialization warnings
+				output.effectTexcoord2.zw = 0;
+				output.effectTexcoord3.w = 0;
+
 					float3 defaultVertexValue = float3(0, 0, 0);
-				#endif
 
 				float3 vertexValue = BaseWind151;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					input.positionOS.xyz = vertexValue;
-				#else
 					input.positionOS.xyz += vertexValue;
-				#endif
-
-				input.normalOS = input.normalOS;
 
 				VertexPositionInputs vertexInput = GetVertexPositionInputs( input.positionOS.xyz );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					output.positionWS = vertexInput.positionWS;
-				#endif
-
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					output.shadowCoord = GetShadowCoord( vertexInput );
-				#endif
 
 				output.positionCS = vertexInput.positionCS;
 
 				return output;
 			}
 
-			#if defined(ASE_TESSELLATION)
-			struct VertexControl
-			{
-				float4 vertex : INTERNALTESSPOS;
-				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
-
-				UNITY_VERTEX_INPUT_INSTANCE_ID
-			};
-
-			struct TessellationFactors
-			{
-				float edge[3] : SV_TessFactor;
-				float inside : SV_InsideTessFactor;
-			};
-
-			VertexControl vert ( Attributes input )
-			{
-				VertexControl output;
-				UNITY_SETUP_INSTANCE_ID(input);
-				UNITY_TRANSFER_INSTANCE_ID(input, output);
-				output.vertex = input.positionOS;
-				output.normalOS = input.normalOS;
-				output.ase_color = input.ase_color;
-				output.ase_texcoord = input.ase_texcoord;
-				return output;
-			}
-
-			TessellationFactors TessellationFunction (InputPatch<VertexControl,3> input)
-			{
-				TessellationFactors output;
-				float4 tf = 1;
-				float tessValue = _TessValue; float tessMin = _TessMin; float tessMax = _TessMax;
-				float edgeLength = _TessEdgeLength; float tessMaxDisp = _TessMaxDisp;
-				#if defined(ASE_FIXED_TESSELLATION)
-				tf = FixedTess( tessValue );
-				#elif defined(ASE_DISTANCE_TESSELLATION)
-				tf = DistanceBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, tessValue, tessMin, tessMax, GetObjectToWorldMatrix(), _WorldSpaceCameraPos );
-				#elif defined(ASE_LENGTH_TESSELLATION)
-				tf = EdgeLengthBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams );
-				#elif defined(ASE_LENGTH_CULL_TESSELLATION)
-				tf = EdgeLengthBasedTessCull(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, tessMaxDisp, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams, unity_CameraWorldClipPlanes );
-				#endif
-				output.edge[0] = tf.x; output.edge[1] = tf.y; output.edge[2] = tf.z; output.inside = tf.w;
-				return output;
-			}
-
-			[domain("tri")]
-			[partitioning("fractional_odd")]
-			[outputtopology("triangle_cw")]
-			[patchconstantfunc("TessellationFunction")]
-			[outputcontrolpoints(3)]
-			VertexControl HullFunction(InputPatch<VertexControl, 3> patch, uint id : SV_OutputControlPointID)
-			{
-				return patch[id];
-			}
-
-			[domain("tri")]
-			PackedVaryings DomainFunction(TessellationFactors factors, OutputPatch<VertexControl, 3> patch, float3 bary : SV_DomainLocation)
-			{
-				Attributes output = (Attributes) 0;
-				output.positionOS = patch[0].vertex * bary.x + patch[1].vertex * bary.y + patch[2].vertex * bary.z;
-				output.normalOS = patch[0].normalOS * bary.x + patch[1].normalOS * bary.y + patch[2].normalOS * bary.z;
-				output.ase_color = patch[0].ase_color * bary.x + patch[1].ase_color * bary.y + patch[2].ase_color * bary.z;
-				output.ase_texcoord = patch[0].ase_texcoord * bary.x + patch[1].ase_texcoord * bary.y + patch[2].ase_texcoord * bary.z;
-				#if defined(ASE_PHONG_TESSELLATION)
-				float3 pp[3];
-				for (int i = 0; i < 3; ++i)
-					pp[i] = output.positionOS.xyz - patch[i].normalOS * (dot(output.positionOS.xyz, patch[i].normalOS) - dot(patch[i].vertex.xyz, patch[i].normalOS));
-				float phongStrength = _TessPhongStrength;
-				output.positionOS.xyz = phongStrength * (pp[0]*bary.x + pp[1]*bary.y + pp[2]*bary.z) + (1.0f-phongStrength) * output.positionOS.xyz;
-				#endif
-				UNITY_TRANSFER_INSTANCE_ID(patch[0], output);
-				return VertexFunction(output);
-			}
-			#else
 			PackedVaryings vert ( Attributes input )
 			{
 				return VertexFunction( input );
 			}
-			#endif
 
 			half4 frag(PackedVaryings input  ) : SV_TARGET
 			{
 				UNITY_SETUP_INSTANCE_ID( input );
 				UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX( input );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					float3 WorldPosition = input.positionWS;
-				#endif
 
 				float4 ShadowCoords = float4( 0, 0, 0, 0 );
 
-				#if defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
-						ShadowCoords = input.shadowCoord;
-					#elif defined(MAIN_LIGHT_CALCULATE_SHADOWS)
-						ShadowCoords = TransformWorldToShadowCoord( WorldPosition );
-					#endif
-				#endif
-
-				float2 uv_Diffuse = input.ase_texcoord2.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
-				float4 tex2DNode56 = tex2D( _Diffuse, uv_Diffuse );
-				float3 ase_worldNormal = input.ase_texcoord3.xyz;
+				float2 uv_Diffuse = input.effectTexcoord2.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
+				float4 tex2DNode56 = SAMPLE_TEXTURE2D(_Diffuse, sampler_Diffuse, uv_Diffuse );
+				float3 effectWorldNormal = input.effectTexcoord3.xyz;
 				#ifdef _INVERTGRADIENT_ON
-				float staticSwitch306 = ( 1.0 - ase_worldNormal.y );
+				float staticSwitch306 = ( 1.0 - effectWorldNormal.y );
 				#else
-				float staticSwitch306 = ase_worldNormal.y;
+				float staticSwitch306 = effectWorldNormal.y;
 				#endif
 				float clampResult39 = clamp( ( ( staticSwitch306 + (-2.0 + (_GradientPosition - 0.0) * (1.0 - -2.0) / (1.0 - 0.0)) ) / _GradientFalloff ) , 0.0 , 1.0 );
 				float4 lerpResult46 = lerp( _MainColor , _GradientColor , clampResult39);
@@ -2580,23 +1652,23 @@ Shader "BK/Impostor"
 				float4 blendOpDest53 = _ColorVariation;
 				float4 lerpBlendMode53 = lerp(blendOpDest53,( blendOpDest53/ max( 1.0 - blendOpSrc53, 0.00001 ) ),_ColorVariationPower);
 				float2 appendResult71 = (float2(WorldPosition.x , WorldPosition.z));
-				float4 saferPower161 = abs( tex2D( _ColorVariationNoise, ( appendResult71 * ( _NoiseScale / 100.0 ) ) ) );
+				float4 saferPower161 = abs( SAMPLE_TEXTURE2D(_ColorVariationNoise, sampler_ColorVariationNoise, ( appendResult71 * ( _NoiseScale / 100.0 ) ) ) );
 				float4 lerpResult58 = lerp( lerpResult46 , ( saturate( lerpBlendMode53 )) , ( _ColorVariationPower * pow( saferPower161 , 3.0 ) ));
-				float2 uv_Mask = input.ase_texcoord2.xy * _Mask_ST.xy + _Mask_ST.zw;
-				float4 tex2DNode385 = tex2D( _Mask, uv_Mask );
+				float2 uv_Mask = input.effectTexcoord2.xy * _Mask_ST.xy + _Mask_ST.zw;
+				float4 tex2DNode385 = SAMPLE_TEXTURE2D(_Mask, sampler_Mask, uv_Mask );
 				float4 lerpResult386 = lerp( tex2DNode56 , lerpResult58 , ( _MainColor.a * tex2DNode385.b ));
 				float4 _Albedo339 = lerpResult386;
-				
+
 				float _Opacity231 = tex2DNode56.a;
-				float4 screenPos = input.ase_texcoord4;
-				float4 ase_screenPosNorm = screenPos / screenPos.w;
-				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
-				float2 clipScreen217 = abs( ase_screenPosNorm.xy ) * _ScreenParams.xy;
+				float4 screenPos = input.effectTexcoord4;
+				float4 effectScreenPosNorm = screenPos / screenPos.w;
+				effectScreenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? effectScreenPosNorm.z : effectScreenPosNorm.z * 0.5 + 0.5;
+				float2 clipScreen217 = abs( effectScreenPosNorm.xy ) * _ScreenParams.xy;
 				float dither217 = Dither8x8Bayer( fmod(clipScreen217.x, 8), fmod(clipScreen217.y, 8) );
-				float3 ase_worldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
-				ase_worldViewDir = normalize(ase_worldViewDir);
+				float3 effectWorldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
+				effectWorldViewDir = normalize(effectWorldViewDir);
 				float3 normalizeResult214 = normalize( cross( ddy( WorldPosition ) , ddx( WorldPosition ) ) );
-				float dotResult200 = dot( ase_worldViewDir , normalizeResult214 );
+				float dotResult200 = dot( effectWorldViewDir , normalizeResult214 );
 				float clampResult222 = clamp( ( ( ( 1.0 - ( ( 1.0 - abs( dotResult200 ) ) * 2.0 ) ) * _Opacity231 ) * _HidePower ) , 0.0 , 1.0 );
 				dither217 = step( dither217, clampResult222 );
 				float OpacityDither205 = dither217;
@@ -2605,7 +1677,6 @@ Shader "BK/Impostor"
 				#else
 				float staticSwitch234 = _Opacity231;
 				#endif
-				
 
 				float3 BaseColor = _Albedo339.rgb;
 				float Alpha = staticSwitch234;
@@ -2622,10 +1693,9 @@ Shader "BK/Impostor"
 			ENDHLSL
 		}
 
-		
 		Pass
 		{
-			
+
 			Name "DepthNormals"
 			Tags { "LightMode"="DepthNormalsOnly" }
 
@@ -2639,20 +1709,13 @@ Shader "BK/Impostor"
 			#define _NORMAL_DROPOFF_TS 1
 			#pragma multi_compile_instancing
 			#pragma multi_compile _ LOD_FADE_CROSSFADE
-			#define ASE_FOG 1
-			#define ASE_TRANSLUCENCY 1
+
 			#define _ALPHATEST_ON 1
 			#pragma shader_feature_local _ALPHATEST_ON
 			#define _NORMALMAP 1
-			#define ASE_SRP_VERSION 170003
-
 
 			#pragma vertex vert
 			#pragma fragment frag
-
-			#if defined(_SPECULAR_SETUP) && defined(_ASE_LIGHTING_SIMPLE)
-				#define _SPECULAR_COLOR 1
-			#endif
 
 			#define SHADERPASS SHADERPASS_DEPTHNORMALSONLY
 			//#define SHADERPASS SHADERPASS_DEPTHNORMALS
@@ -2675,42 +1738,26 @@ Shader "BK/Impostor"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             #endif
 
-			#define ASE_NEEDS_FRAG_SCREEN_POSITION
-			#define ASE_NEEDS_FRAG_WORLD_POSITION
 			#pragma shader_feature_local _HIDESIDES_ON
-
-
-			#if defined(ASE_EARLY_Z_DEPTH_OPTIMIZE) && (SHADER_TARGET >= 45)
-				#define ASE_SV_DEPTH SV_DepthLessEqual
-				#define ASE_SV_POSITION_QUALIFIERS linear noperspective centroid
-			#else
-				#define ASE_SV_DEPTH SV_Depth
-				#define ASE_SV_POSITION_QUALIFIERS
-			#endif
 
 			struct Attributes
 			{
 				float4 positionOS : POSITION;
 				float3 normalOS : NORMAL;
 				float4 tangentOS : TANGENT;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
+				float4 effectColor : COLOR;
+				float4 effectTexcoord : TEXCOORD0;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 			};
 
 			struct PackedVaryings
 			{
-				ASE_SV_POSITION_QUALIFIERS float4 positionCS : SV_POSITION;
+				float4 positionCS : SV_POSITION;
 				float4 clipPosV : TEXCOORD0;
 				float3 worldNormal : TEXCOORD1;
 				float4 worldTangent : TEXCOORD2;
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					float3 positionWS : TEXCOORD3;
-				#endif
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					float4 shadowCoord : TEXCOORD4;
-				#endif
-				float4 ase_texcoord5 : TEXCOORD5;
+				float4 effectTexcoord5 : TEXCOORD5;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -2733,25 +1780,12 @@ Shader "BK/Impostor"
 			float _WindTrunkContrast;
 			float _VertexOcclusionPower;
 			float _HidePower;
-			#ifdef ASE_TRANSMISSION
-				float _TransmissionShadow;
-			#endif
-			#ifdef ASE_TRANSLUCENCY
 				float _TransStrength;
 				float _TransNormal;
 				float _TransScattering;
 				float _TransDirect;
 				float _TransAmbient;
 				float _TransShadow;
-			#endif
-			#ifdef ASE_TESSELLATION
-				float _TessPhongStrength;
-				float _TessValue;
-				float _TessMin;
-				float _TessMax;
-				float _TessEdgeLength;
-				float _TessMaxDisp;
-			#endif
 			CBUFFER_END
 
 			#ifdef SCENEPICKINGPASS
@@ -2768,9 +1802,8 @@ Shader "BK/Impostor"
 			float WindBurstsSpeed;
 			float WindBurstsScale;
 			float WindBurstsPower;
-			sampler2D _Normal;
-			sampler2D _Diffuse;
-
+			TEXTURE2D(_Normal); SAMPLER(sampler_Normal);
+			TEXTURE2D(_Diffuse); SAMPLER(sampler_Diffuse);
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
 			float2 mod2D289( float2 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -2799,7 +1832,7 @@ Shader "BK/Impostor"
 				g.yz = a0.yz * x12.xz + h.yz * x12.yw;
 				return 130.0 * dot( m, g );
 			}
-			
+
 			float4 CalculateContrast( float contrastValue, float4 colorTarget )
 			{
 				float t = 0.5 * ( 1.0 - contrastValue );
@@ -2819,7 +1852,6 @@ Shader "BK/Impostor"
 				int r = y * 8 + x;
 				return dither[r] / 64; // same # of instructions as pre-dividing due to compiler magic
 			}
-			
 
 			PackedVaryings VertexFunction( Attributes input  )
 			{
@@ -2830,163 +1862,60 @@ Shader "BK/Impostor"
 
 				float temp_output_102_0 = ( _TimeParameters.x * WindSpeed );
 				float2 appendResult10_g2 = (float2(WindBurstsSpeed , WindBurstsSpeed));
-				float3 ase_worldPos = TransformObjectToWorld( (input.positionOS).xyz );
-				float2 appendResult11_g2 = (float2(ase_worldPos.x , ase_worldPos.z));
+				float3 effectWorldPos = TransformObjectToWorld( (input.positionOS).xyz );
+				float2 appendResult11_g2 = (float2(effectWorldPos.x , effectWorldPos.z));
 				float2 panner13_g2 = ( 1.0 * _Time.y * appendResult10_g2 + appendResult11_g2);
 				float simplePerlin2D17_g2 = snoise( panner13_g2*( WindBurstsScale / 100.0 ) );
 				simplePerlin2D17_g2 = simplePerlin2D17_g2*0.5 + 0.5;
 				float temp_output_129_0 = ( WindPower * ( simplePerlin2D17_g2 * WindBurstsPower ) );
-				float BaseWindColor288 = input.ase_color.g;
+				float BaseWindColor288 = input.effectColor.g;
 				float saferPower297 = abs( ( 1.0 - BaseWindColor288 ) );
 				float4 temp_cast_0 = (pow( saferPower297 , _WindTrunkPosition )).xxxx;
 				float4 temp_output_299_0 = saturate( CalculateContrast(_WindTrunkContrast,temp_cast_0) );
 				float3 appendResult113 = (float3(( ( sin( temp_output_102_0 ) * temp_output_129_0 ) * temp_output_299_0 ).r , 0.0 , ( ( cos( temp_output_102_0 ) * ( temp_output_129_0 * 0.5 ) ) * temp_output_299_0 ).r));
 				float3 BaseWind151 = ( appendResult113 * _WindMultiplier );
-				
-				output.ase_texcoord5.xy = input.ase_texcoord.xy;
-				
+
+				output.effectTexcoord5.xy = input.effectTexcoord.xy;
+
 				//setting value to unused interpolator channels and avoid initialization warnings
-				output.ase_texcoord5.zw = 0;
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					float3 defaultVertexValue = input.positionOS.xyz;
-				#else
+				output.effectTexcoord5.zw = 0;
 					float3 defaultVertexValue = float3(0, 0, 0);
-				#endif
 
 				float3 vertexValue = BaseWind151;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					input.positionOS.xyz = vertexValue;
-				#else
 					input.positionOS.xyz += vertexValue;
-				#endif
-
-				input.normalOS = input.normalOS;
-				input.tangentOS = input.tangentOS;
 
 				VertexPositionInputs vertexInput = GetVertexPositionInputs( input.positionOS.xyz );
 
 				float3 normalWS = TransformObjectToWorldNormal( input.normalOS );
 				float4 tangentWS = float4( TransformObjectToWorldDir( input.tangentOS.xyz ), input.tangentOS.w );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					output.positionWS = vertexInput.positionWS;
-				#endif
 
 				output.worldNormal = normalWS;
 				output.worldTangent = tangentWS;
-
-				#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR) && defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					output.shadowCoord = GetShadowCoord( vertexInput );
-				#endif
 
 				output.positionCS = vertexInput.positionCS;
 				output.clipPosV = vertexInput.positionCS;
 				return output;
 			}
 
-			#if defined(ASE_TESSELLATION)
-			struct VertexControl
-			{
-				float4 vertex : INTERNALTESSPOS;
-				float3 normalOS : NORMAL;
-				float4 tangentOS : TANGENT;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
-
-				UNITY_VERTEX_INPUT_INSTANCE_ID
-			};
-
-			struct TessellationFactors
-			{
-				float edge[3] : SV_TessFactor;
-				float inside : SV_InsideTessFactor;
-			};
-
-			VertexControl vert ( Attributes input )
-			{
-				VertexControl output;
-				UNITY_SETUP_INSTANCE_ID(input);
-				UNITY_TRANSFER_INSTANCE_ID(input, output);
-				output.vertex = input.positionOS;
-				output.normalOS = input.normalOS;
-				output.tangentOS = input.tangentOS;
-				output.ase_color = input.ase_color;
-				output.ase_texcoord = input.ase_texcoord;
-				return output;
-			}
-
-			TessellationFactors TessellationFunction (InputPatch<VertexControl,3> input)
-			{
-				TessellationFactors output;
-				float4 tf = 1;
-				float tessValue = _TessValue; float tessMin = _TessMin; float tessMax = _TessMax;
-				float edgeLength = _TessEdgeLength; float tessMaxDisp = _TessMaxDisp;
-				#if defined(ASE_FIXED_TESSELLATION)
-				tf = FixedTess( tessValue );
-				#elif defined(ASE_DISTANCE_TESSELLATION)
-				tf = DistanceBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, tessValue, tessMin, tessMax, GetObjectToWorldMatrix(), _WorldSpaceCameraPos );
-				#elif defined(ASE_LENGTH_TESSELLATION)
-				tf = EdgeLengthBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams );
-				#elif defined(ASE_LENGTH_CULL_TESSELLATION)
-				tf = EdgeLengthBasedTessCull(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, tessMaxDisp, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams, unity_CameraWorldClipPlanes );
-				#endif
-				output.edge[0] = tf.x; output.edge[1] = tf.y; output.edge[2] = tf.z; output.inside = tf.w;
-				return output;
-			}
-
-			[domain("tri")]
-			[partitioning("fractional_odd")]
-			[outputtopology("triangle_cw")]
-			[patchconstantfunc("TessellationFunction")]
-			[outputcontrolpoints(3)]
-			VertexControl HullFunction(InputPatch<VertexControl, 3> patch, uint id : SV_OutputControlPointID)
-			{
-				return patch[id];
-			}
-
-			[domain("tri")]
-			PackedVaryings DomainFunction(TessellationFactors factors, OutputPatch<VertexControl, 3> patch, float3 bary : SV_DomainLocation)
-			{
-				Attributes output = (Attributes) 0;
-				output.positionOS = patch[0].vertex * bary.x + patch[1].vertex * bary.y + patch[2].vertex * bary.z;
-				output.normalOS = patch[0].normalOS * bary.x + patch[1].normalOS * bary.y + patch[2].normalOS * bary.z;
-				output.tangentOS = patch[0].tangentOS * bary.x + patch[1].tangentOS * bary.y + patch[2].tangentOS * bary.z;
-				output.ase_color = patch[0].ase_color * bary.x + patch[1].ase_color * bary.y + patch[2].ase_color * bary.z;
-				output.ase_texcoord = patch[0].ase_texcoord * bary.x + patch[1].ase_texcoord * bary.y + patch[2].ase_texcoord * bary.z;
-				#if defined(ASE_PHONG_TESSELLATION)
-				float3 pp[3];
-				for (int i = 0; i < 3; ++i)
-					pp[i] = output.positionOS.xyz - patch[i].normalOS * (dot(output.positionOS.xyz, patch[i].normalOS) - dot(patch[i].vertex.xyz, patch[i].normalOS));
-				float phongStrength = _TessPhongStrength;
-				output.positionOS.xyz = phongStrength * (pp[0]*bary.x + pp[1]*bary.y + pp[2]*bary.z) + (1.0f-phongStrength) * output.positionOS.xyz;
-				#endif
-				UNITY_TRANSFER_INSTANCE_ID(patch[0], output);
-				return VertexFunction(output);
-			}
-			#else
 			PackedVaryings vert ( Attributes input )
 			{
 				return VertexFunction( input );
 			}
-			#endif
 
 			void frag(	PackedVaryings input
 						, out half4 outNormalWS : SV_Target0
-						#ifdef ASE_DEPTH_WRITE_ON
-						,out float outputDepth : ASE_SV_DEPTH
-						#endif
 						#ifdef _WRITE_RENDERING_LAYERS
-						, out float4 outRenderingLayers : SV_Target1
+						, out uint outRenderingLayers : SV_Target1
 						#endif
 						 )
 			{
 				UNITY_SETUP_INSTANCE_ID(input);
 				UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX( input );
 
-				#if defined(ASE_NEEDS_FRAG_WORLD_POSITION)
 					float3 WorldPosition = input.positionWS;
-				#endif
 
 				float4 ShadowCoords = float4( 0, 0, 0, 0 );
 				float3 WorldNormal = input.worldNormal;
@@ -2995,30 +1924,22 @@ Shader "BK/Impostor"
 				float4 ClipPos = input.clipPosV;
 				float4 ScreenPos = ComputeScreenPos( input.clipPosV );
 
-				#if defined(ASE_NEEDS_FRAG_SHADOWCOORDS)
-					#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
-						ShadowCoords = input.shadowCoord;
-					#elif defined(MAIN_LIGHT_CALCULATE_SHADOWS)
-						ShadowCoords = TransformWorldToShadowCoord( WorldPosition );
-					#endif
-				#endif
-
-				float2 uv_Normal = input.ase_texcoord5.xy * _Normal_ST.xy + _Normal_ST.zw;
-				float3 unpack65 = UnpackNormalScale( tex2D( _Normal, uv_Normal ), _NormalPower );
+				float2 uv_Normal = input.effectTexcoord5.xy * _Normal_ST.xy + _Normal_ST.zw;
+				float3 unpack65 = UnpackNormalScale( SAMPLE_TEXTURE2D(_Normal, sampler_Normal, uv_Normal ), _NormalPower );
 				unpack65.z = lerp( 1, unpack65.z, saturate(_NormalPower) );
 				float3 _Normal342 = unpack65;
-				
-				float2 uv_Diffuse = input.ase_texcoord5.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
-				float4 tex2DNode56 = tex2D( _Diffuse, uv_Diffuse );
+
+				float2 uv_Diffuse = input.effectTexcoord5.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
+				float4 tex2DNode56 = SAMPLE_TEXTURE2D(_Diffuse, sampler_Diffuse, uv_Diffuse );
 				float _Opacity231 = tex2DNode56.a;
-				float4 ase_screenPosNorm = ScreenPos / ScreenPos.w;
-				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
-				float2 clipScreen217 = abs( ase_screenPosNorm.xy ) * _ScreenParams.xy;
+				float4 effectScreenPosNorm = ScreenPos / ScreenPos.w;
+				effectScreenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? effectScreenPosNorm.z : effectScreenPosNorm.z * 0.5 + 0.5;
+				float2 clipScreen217 = abs( effectScreenPosNorm.xy ) * _ScreenParams.xy;
 				float dither217 = Dither8x8Bayer( fmod(clipScreen217.x, 8), fmod(clipScreen217.y, 8) );
-				float3 ase_worldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
-				ase_worldViewDir = normalize(ase_worldViewDir);
+				float3 effectWorldViewDir = ( _WorldSpaceCameraPos.xyz - WorldPosition );
+				effectWorldViewDir = normalize(effectWorldViewDir);
 				float3 normalizeResult214 = normalize( cross( ddy( WorldPosition ) , ddx( WorldPosition ) ) );
-				float dotResult200 = dot( ase_worldViewDir , normalizeResult214 );
+				float dotResult200 = dot( effectWorldViewDir , normalizeResult214 );
 				float clampResult222 = clamp( ( ( ( 1.0 - ( ( 1.0 - abs( dotResult200 ) ) * 2.0 ) ) * _Opacity231 ) * _HidePower ) , 0.0 , 1.0 );
 				dither217 = step( dither217, clampResult222 );
 				float OpacityDither205 = dither217;
@@ -3027,15 +1948,10 @@ Shader "BK/Impostor"
 				#else
 				float staticSwitch234 = _Opacity231;
 				#endif
-				
 
 				float3 Normal = _Normal342;
 				float Alpha = staticSwitch234;
 				float AlphaClipThreshold = 0.5;
-
-				#ifdef ASE_DEPTH_WRITE_ON
-					float DepthValue = input.positionCS.z;
-				#endif
 
 				#ifdef _ALPHATEST_ON
 					clip(Alpha - AlphaClipThreshold);
@@ -3043,10 +1959,6 @@ Shader "BK/Impostor"
 
 				#if defined(LOD_FADE_CROSSFADE)
 					LODFadeCrossFade( input.positionCS );
-				#endif
-
-				#ifdef ASE_DEPTH_WRITE_ON
-					outputDepth = DepthValue;
 				#endif
 
 				#if defined(_GBUFFER_NORMALS_OCT)
@@ -3072,17 +1984,15 @@ Shader "BK/Impostor"
 				#endif
 
 				#ifdef _WRITE_RENDERING_LAYERS
-					uint renderingLayers = GetMeshRenderingLayer();
-					outRenderingLayers = float4( EncodeMeshRenderingLayer( renderingLayers ), 0, 0, 0 );
+					outRenderingLayers = EncodeMeshRenderingLayer();
 				#endif
 			}
 			ENDHLSL
 		}
 
-		
 		Pass
 		{
-			
+
 			Name "SceneSelectionPass"
 			Tags { "LightMode"="SceneSelectionPass" }
 
@@ -3092,20 +2002,13 @@ Shader "BK/Impostor"
 			HLSLPROGRAM
 
 			#define _NORMAL_DROPOFF_TS 1
-			#define ASE_FOG 1
-			#define ASE_TRANSLUCENCY 1
+
 			#define _ALPHATEST_ON 1
 			#pragma shader_feature_local _ALPHATEST_ON
 			#define _NORMALMAP 1
-			#define ASE_SRP_VERSION 170003
-
 
 			#pragma vertex vert
 			#pragma fragment frag
-
-			#if defined(_SPECULAR_SETUP) && defined(_ASE_LIGHTING_SIMPLE)
-				#define _SPECULAR_COLOR 1
-			#endif
 
 			#define SCENESELECTIONPASS 1
 
@@ -3128,22 +2031,21 @@ Shader "BK/Impostor"
 
 			#pragma shader_feature_local _HIDESIDES_ON
 
-
 			struct Attributes
 			{
 				float4 positionOS : POSITION;
 				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
+				float4 effectColor : COLOR;
+				float4 effectTexcoord : TEXCOORD0;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 			};
 
 			struct PackedVaryings
 			{
 				float4 positionCS : SV_POSITION;
-				float4 ase_texcoord : TEXCOORD0;
-				float4 ase_texcoord1 : TEXCOORD1;
-				float4 ase_texcoord2 : TEXCOORD2;
+				float4 effectTexcoord : TEXCOORD0;
+				float4 effectTexcoord1 : TEXCOORD1;
+				float4 effectTexcoord2 : TEXCOORD2;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -3166,25 +2068,12 @@ Shader "BK/Impostor"
 			float _WindTrunkContrast;
 			float _VertexOcclusionPower;
 			float _HidePower;
-			#ifdef ASE_TRANSMISSION
-				float _TransmissionShadow;
-			#endif
-			#ifdef ASE_TRANSLUCENCY
 				float _TransStrength;
 				float _TransNormal;
 				float _TransScattering;
 				float _TransDirect;
 				float _TransAmbient;
 				float _TransShadow;
-			#endif
-			#ifdef ASE_TESSELLATION
-				float _TessPhongStrength;
-				float _TessValue;
-				float _TessMin;
-				float _TessMax;
-				float _TessEdgeLength;
-				float _TessMaxDisp;
-			#endif
 			CBUFFER_END
 
 			#ifdef SCENEPICKINGPASS
@@ -3201,8 +2090,7 @@ Shader "BK/Impostor"
 			float WindBurstsSpeed;
 			float WindBurstsScale;
 			float WindBurstsPower;
-			sampler2D _Diffuse;
-
+			TEXTURE2D(_Diffuse); SAMPLER(sampler_Diffuse);
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
 			float2 mod2D289( float2 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -3231,7 +2119,7 @@ Shader "BK/Impostor"
 				g.yz = a0.yz * x12.xz + h.yz * x12.yw;
 				return 130.0 * dot( m, g );
 			}
-			
+
 			float4 CalculateContrast( float contrastValue, float4 colorTarget )
 			{
 				float t = 0.5 * ( 1.0 - contrastValue );
@@ -3251,7 +2139,6 @@ Shader "BK/Impostor"
 				int r = y * 8 + x;
 				return dither[r] / 64; // same # of instructions as pre-dividing due to compiler magic
 			}
-			
 
 			struct SurfaceDescription
 			{
@@ -3270,45 +2157,35 @@ Shader "BK/Impostor"
 
 				float temp_output_102_0 = ( _TimeParameters.x * WindSpeed );
 				float2 appendResult10_g2 = (float2(WindBurstsSpeed , WindBurstsSpeed));
-				float3 ase_worldPos = TransformObjectToWorld( (input.positionOS).xyz );
-				float2 appendResult11_g2 = (float2(ase_worldPos.x , ase_worldPos.z));
+				float3 effectWorldPos = TransformObjectToWorld( (input.positionOS).xyz );
+				float2 appendResult11_g2 = (float2(effectWorldPos.x , effectWorldPos.z));
 				float2 panner13_g2 = ( 1.0 * _Time.y * appendResult10_g2 + appendResult11_g2);
 				float simplePerlin2D17_g2 = snoise( panner13_g2*( WindBurstsScale / 100.0 ) );
 				simplePerlin2D17_g2 = simplePerlin2D17_g2*0.5 + 0.5;
 				float temp_output_129_0 = ( WindPower * ( simplePerlin2D17_g2 * WindBurstsPower ) );
-				float BaseWindColor288 = input.ase_color.g;
+				float BaseWindColor288 = input.effectColor.g;
 				float saferPower297 = abs( ( 1.0 - BaseWindColor288 ) );
 				float4 temp_cast_0 = (pow( saferPower297 , _WindTrunkPosition )).xxxx;
 				float4 temp_output_299_0 = saturate( CalculateContrast(_WindTrunkContrast,temp_cast_0) );
 				float3 appendResult113 = (float3(( ( sin( temp_output_102_0 ) * temp_output_129_0 ) * temp_output_299_0 ).r , 0.0 , ( ( cos( temp_output_102_0 ) * ( temp_output_129_0 * 0.5 ) ) * temp_output_299_0 ).r));
 				float3 BaseWind151 = ( appendResult113 * _WindMultiplier );
-				
-				float4 ase_clipPos = TransformObjectToHClip((input.positionOS).xyz);
-				float4 screenPos = ComputeScreenPos(ase_clipPos);
-				output.ase_texcoord1 = screenPos;
-				output.ase_texcoord2.xyz = ase_worldPos;
-				
-				output.ase_texcoord.xy = input.ase_texcoord.xy;
-				
-				//setting value to unused interpolator channels and avoid initialization warnings
-				output.ase_texcoord.zw = 0;
-				output.ase_texcoord2.w = 0;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					float3 defaultVertexValue = input.positionOS.xyz;
-				#else
+				float4 effectClipPos = TransformObjectToHClip((input.positionOS).xyz);
+				float4 screenPos = ComputeScreenPos(effectClipPos);
+				output.effectTexcoord1 = screenPos;
+				output.effectTexcoord2.xyz = effectWorldPos;
+
+				output.effectTexcoord.xy = input.effectTexcoord.xy;
+
+				//setting value to unused interpolator channels and avoid initialization warnings
+				output.effectTexcoord.zw = 0;
+				output.effectTexcoord2.w = 0;
+
 					float3 defaultVertexValue = float3(0, 0, 0);
-				#endif
 
 				float3 vertexValue = BaseWind151;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					input.positionOS.xyz = vertexValue;
-				#else
 					input.positionOS.xyz += vertexValue;
-				#endif
-
-				input.normalOS = input.normalOS;
 
 				float3 positionWS = TransformObjectToWorld( input.positionOS.xyz );
 
@@ -3317,106 +2194,28 @@ Shader "BK/Impostor"
 				return output;
 			}
 
-			#if defined(ASE_TESSELLATION)
-			struct VertexControl
-			{
-				float4 vertex : INTERNALTESSPOS;
-				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
-
-				UNITY_VERTEX_INPUT_INSTANCE_ID
-			};
-
-			struct TessellationFactors
-			{
-				float edge[3] : SV_TessFactor;
-				float inside : SV_InsideTessFactor;
-			};
-
-			VertexControl vert ( Attributes input )
-			{
-				VertexControl output;
-				UNITY_SETUP_INSTANCE_ID(input);
-				UNITY_TRANSFER_INSTANCE_ID(input, output);
-				output.vertex = input.positionOS;
-				output.normalOS = input.normalOS;
-				output.ase_color = input.ase_color;
-				output.ase_texcoord = input.ase_texcoord;
-				return output;
-			}
-
-			TessellationFactors TessellationFunction (InputPatch<VertexControl,3> input)
-			{
-				TessellationFactors output;
-				float4 tf = 1;
-				float tessValue = _TessValue; float tessMin = _TessMin; float tessMax = _TessMax;
-				float edgeLength = _TessEdgeLength; float tessMaxDisp = _TessMaxDisp;
-				#if defined(ASE_FIXED_TESSELLATION)
-				tf = FixedTess( tessValue );
-				#elif defined(ASE_DISTANCE_TESSELLATION)
-				tf = DistanceBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, tessValue, tessMin, tessMax, GetObjectToWorldMatrix(), _WorldSpaceCameraPos );
-				#elif defined(ASE_LENGTH_TESSELLATION)
-				tf = EdgeLengthBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams );
-				#elif defined(ASE_LENGTH_CULL_TESSELLATION)
-				tf = EdgeLengthBasedTessCull(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, tessMaxDisp, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams, unity_CameraWorldClipPlanes );
-				#endif
-				output.edge[0] = tf.x; output.edge[1] = tf.y; output.edge[2] = tf.z; output.inside = tf.w;
-				return output;
-			}
-
-			[domain("tri")]
-			[partitioning("fractional_odd")]
-			[outputtopology("triangle_cw")]
-			[patchconstantfunc("TessellationFunction")]
-			[outputcontrolpoints(3)]
-			VertexControl HullFunction(InputPatch<VertexControl, 3> patch, uint id : SV_OutputControlPointID)
-			{
-				return patch[id];
-			}
-
-			[domain("tri")]
-			PackedVaryings DomainFunction(TessellationFactors factors, OutputPatch<VertexControl, 3> patch, float3 bary : SV_DomainLocation)
-			{
-				Attributes output = (Attributes) 0;
-				output.positionOS = patch[0].vertex * bary.x + patch[1].vertex * bary.y + patch[2].vertex * bary.z;
-				output.normalOS = patch[0].normalOS * bary.x + patch[1].normalOS * bary.y + patch[2].normalOS * bary.z;
-				output.ase_color = patch[0].ase_color * bary.x + patch[1].ase_color * bary.y + patch[2].ase_color * bary.z;
-				output.ase_texcoord = patch[0].ase_texcoord * bary.x + patch[1].ase_texcoord * bary.y + patch[2].ase_texcoord * bary.z;
-				#if defined(ASE_PHONG_TESSELLATION)
-				float3 pp[3];
-				for (int i = 0; i < 3; ++i)
-					pp[i] = output.positionOS.xyz - patch[i].normalOS * (dot(output.positionOS.xyz, patch[i].normalOS) - dot(patch[i].vertex.xyz, patch[i].normalOS));
-				float phongStrength = _TessPhongStrength;
-				output.positionOS.xyz = phongStrength * (pp[0]*bary.x + pp[1]*bary.y + pp[2]*bary.z) + (1.0f-phongStrength) * output.positionOS.xyz;
-				#endif
-				UNITY_TRANSFER_INSTANCE_ID(patch[0], output);
-				return VertexFunction(output);
-			}
-			#else
 			PackedVaryings vert ( Attributes input )
 			{
 				return VertexFunction( input );
 			}
-			#endif
 
 			half4 frag(PackedVaryings input ) : SV_TARGET
 			{
 				SurfaceDescription surfaceDescription = (SurfaceDescription)0;
 
-				float2 uv_Diffuse = input.ase_texcoord.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
-				float4 tex2DNode56 = tex2D( _Diffuse, uv_Diffuse );
+				float2 uv_Diffuse = input.effectTexcoord.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
+				float4 tex2DNode56 = SAMPLE_TEXTURE2D(_Diffuse, sampler_Diffuse, uv_Diffuse );
 				float _Opacity231 = tex2DNode56.a;
-				float4 screenPos = input.ase_texcoord1;
-				float4 ase_screenPosNorm = screenPos / screenPos.w;
-				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
-				float2 clipScreen217 = abs( ase_screenPosNorm.xy ) * _ScreenParams.xy;
+				float4 screenPos = input.effectTexcoord1;
+				float4 effectScreenPosNorm = screenPos / screenPos.w;
+				effectScreenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? effectScreenPosNorm.z : effectScreenPosNorm.z * 0.5 + 0.5;
+				float2 clipScreen217 = abs( effectScreenPosNorm.xy ) * _ScreenParams.xy;
 				float dither217 = Dither8x8Bayer( fmod(clipScreen217.x, 8), fmod(clipScreen217.y, 8) );
-				float3 ase_worldPos = input.ase_texcoord2.xyz;
-				float3 ase_worldViewDir = ( _WorldSpaceCameraPos.xyz - ase_worldPos );
-				ase_worldViewDir = normalize(ase_worldViewDir);
-				float3 normalizeResult214 = normalize( cross( ddy( ase_worldPos ) , ddx( ase_worldPos ) ) );
-				float dotResult200 = dot( ase_worldViewDir , normalizeResult214 );
+				float3 effectWorldPos = input.effectTexcoord2.xyz;
+				float3 effectWorldViewDir = ( _WorldSpaceCameraPos.xyz - effectWorldPos );
+				effectWorldViewDir = normalize(effectWorldViewDir);
+				float3 normalizeResult214 = normalize( cross( ddy( effectWorldPos ) , ddx( effectWorldPos ) ) );
+				float dotResult200 = dot( effectWorldViewDir , normalizeResult214 );
 				float clampResult222 = clamp( ( ( ( 1.0 - ( ( 1.0 - abs( dotResult200 ) ) * 2.0 ) ) * _Opacity231 ) * _HidePower ) , 0.0 , 1.0 );
 				dither217 = step( dither217, clampResult222 );
 				float OpacityDither205 = dither217;
@@ -3425,7 +2224,6 @@ Shader "BK/Impostor"
 				#else
 				float staticSwitch234 = _Opacity231;
 				#endif
-				
 
 				surfaceDescription.Alpha = staticSwitch234;
 				surfaceDescription.AlphaClipThreshold = 0.5;
@@ -3452,10 +2250,9 @@ Shader "BK/Impostor"
 			ENDHLSL
 		}
 
-		
 		Pass
 		{
-			
+
 			Name "ScenePickingPass"
 			Tags { "LightMode"="Picking" }
 
@@ -3464,20 +2261,13 @@ Shader "BK/Impostor"
 			HLSLPROGRAM
 
 			#define _NORMAL_DROPOFF_TS 1
-			#define ASE_FOG 1
-			#define ASE_TRANSLUCENCY 1
+
 			#define _ALPHATEST_ON 1
 			#pragma shader_feature_local _ALPHATEST_ON
 			#define _NORMALMAP 1
-			#define ASE_SRP_VERSION 170003
-
 
 			#pragma vertex vert
 			#pragma fragment frag
-
-			#if defined(_SPECULAR_SETUP) && defined(_ASE_LIGHTING_SIMPLE)
-				#define _SPECULAR_COLOR 1
-			#endif
 
 		    #define SCENEPICKINGPASS 1
 
@@ -3500,22 +2290,21 @@ Shader "BK/Impostor"
 
 			#pragma shader_feature_local _HIDESIDES_ON
 
-
 			struct Attributes
 			{
 				float4 positionOS : POSITION;
 				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
+				float4 effectColor : COLOR;
+				float4 effectTexcoord : TEXCOORD0;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 			};
 
 			struct PackedVaryings
 			{
 				float4 positionCS : SV_POSITION;
-				float4 ase_texcoord : TEXCOORD0;
-				float4 ase_texcoord1 : TEXCOORD1;
-				float4 ase_texcoord2 : TEXCOORD2;
+				float4 effectTexcoord : TEXCOORD0;
+				float4 effectTexcoord1 : TEXCOORD1;
+				float4 effectTexcoord2 : TEXCOORD2;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -3538,25 +2327,12 @@ Shader "BK/Impostor"
 			float _WindTrunkContrast;
 			float _VertexOcclusionPower;
 			float _HidePower;
-			#ifdef ASE_TRANSMISSION
-				float _TransmissionShadow;
-			#endif
-			#ifdef ASE_TRANSLUCENCY
 				float _TransStrength;
 				float _TransNormal;
 				float _TransScattering;
 				float _TransDirect;
 				float _TransAmbient;
 				float _TransShadow;
-			#endif
-			#ifdef ASE_TESSELLATION
-				float _TessPhongStrength;
-				float _TessValue;
-				float _TessMin;
-				float _TessMax;
-				float _TessEdgeLength;
-				float _TessMaxDisp;
-			#endif
 			CBUFFER_END
 
 			#ifdef SCENEPICKINGPASS
@@ -3573,8 +2349,7 @@ Shader "BK/Impostor"
 			float WindBurstsSpeed;
 			float WindBurstsScale;
 			float WindBurstsPower;
-			sampler2D _Diffuse;
-
+			TEXTURE2D(_Diffuse); SAMPLER(sampler_Diffuse);
 
 			float3 mod2D289( float3 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
 			float2 mod2D289( float2 x ) { return x - floor( x * ( 1.0 / 289.0 ) ) * 289.0; }
@@ -3603,7 +2378,7 @@ Shader "BK/Impostor"
 				g.yz = a0.yz * x12.xz + h.yz * x12.yw;
 				return 130.0 * dot( m, g );
 			}
-			
+
 			float4 CalculateContrast( float contrastValue, float4 colorTarget )
 			{
 				float t = 0.5 * ( 1.0 - contrastValue );
@@ -3623,7 +2398,6 @@ Shader "BK/Impostor"
 				int r = y * 8 + x;
 				return dither[r] / 64; // same # of instructions as pre-dividing due to compiler magic
 			}
-			
 
 			struct SurfaceDescription
 			{
@@ -3642,45 +2416,35 @@ Shader "BK/Impostor"
 
 				float temp_output_102_0 = ( _TimeParameters.x * WindSpeed );
 				float2 appendResult10_g2 = (float2(WindBurstsSpeed , WindBurstsSpeed));
-				float3 ase_worldPos = TransformObjectToWorld( (input.positionOS).xyz );
-				float2 appendResult11_g2 = (float2(ase_worldPos.x , ase_worldPos.z));
+				float3 effectWorldPos = TransformObjectToWorld( (input.positionOS).xyz );
+				float2 appendResult11_g2 = (float2(effectWorldPos.x , effectWorldPos.z));
 				float2 panner13_g2 = ( 1.0 * _Time.y * appendResult10_g2 + appendResult11_g2);
 				float simplePerlin2D17_g2 = snoise( panner13_g2*( WindBurstsScale / 100.0 ) );
 				simplePerlin2D17_g2 = simplePerlin2D17_g2*0.5 + 0.5;
 				float temp_output_129_0 = ( WindPower * ( simplePerlin2D17_g2 * WindBurstsPower ) );
-				float BaseWindColor288 = input.ase_color.g;
+				float BaseWindColor288 = input.effectColor.g;
 				float saferPower297 = abs( ( 1.0 - BaseWindColor288 ) );
 				float4 temp_cast_0 = (pow( saferPower297 , _WindTrunkPosition )).xxxx;
 				float4 temp_output_299_0 = saturate( CalculateContrast(_WindTrunkContrast,temp_cast_0) );
 				float3 appendResult113 = (float3(( ( sin( temp_output_102_0 ) * temp_output_129_0 ) * temp_output_299_0 ).r , 0.0 , ( ( cos( temp_output_102_0 ) * ( temp_output_129_0 * 0.5 ) ) * temp_output_299_0 ).r));
 				float3 BaseWind151 = ( appendResult113 * _WindMultiplier );
-				
-				float4 ase_clipPos = TransformObjectToHClip((input.positionOS).xyz);
-				float4 screenPos = ComputeScreenPos(ase_clipPos);
-				output.ase_texcoord1 = screenPos;
-				output.ase_texcoord2.xyz = ase_worldPos;
-				
-				output.ase_texcoord.xy = input.ase_texcoord.xy;
-				
-				//setting value to unused interpolator channels and avoid initialization warnings
-				output.ase_texcoord.zw = 0;
-				output.ase_texcoord2.w = 0;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					float3 defaultVertexValue = input.positionOS.xyz;
-				#else
+				float4 effectClipPos = TransformObjectToHClip((input.positionOS).xyz);
+				float4 screenPos = ComputeScreenPos(effectClipPos);
+				output.effectTexcoord1 = screenPos;
+				output.effectTexcoord2.xyz = effectWorldPos;
+
+				output.effectTexcoord.xy = input.effectTexcoord.xy;
+
+				//setting value to unused interpolator channels and avoid initialization warnings
+				output.effectTexcoord.zw = 0;
+				output.effectTexcoord2.w = 0;
+
 					float3 defaultVertexValue = float3(0, 0, 0);
-				#endif
 
 				float3 vertexValue = BaseWind151;
 
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					input.positionOS.xyz = vertexValue;
-				#else
 					input.positionOS.xyz += vertexValue;
-				#endif
-
-				input.normalOS = input.normalOS;
 
 				float3 positionWS = TransformObjectToWorld( input.positionOS.xyz );
 				output.positionCS = TransformWorldToHClip(positionWS);
@@ -3688,106 +2452,28 @@ Shader "BK/Impostor"
 				return output;
 			}
 
-			#if defined(ASE_TESSELLATION)
-			struct VertexControl
-			{
-				float4 vertex : INTERNALTESSPOS;
-				float3 normalOS : NORMAL;
-				float4 ase_color : COLOR;
-				float4 ase_texcoord : TEXCOORD0;
-
-				UNITY_VERTEX_INPUT_INSTANCE_ID
-			};
-
-			struct TessellationFactors
-			{
-				float edge[3] : SV_TessFactor;
-				float inside : SV_InsideTessFactor;
-			};
-
-			VertexControl vert ( Attributes input )
-			{
-				VertexControl output;
-				UNITY_SETUP_INSTANCE_ID(input);
-				UNITY_TRANSFER_INSTANCE_ID(input, output);
-				output.vertex = input.positionOS;
-				output.normalOS = input.normalOS;
-				output.ase_color = input.ase_color;
-				output.ase_texcoord = input.ase_texcoord;
-				return output;
-			}
-
-			TessellationFactors TessellationFunction (InputPatch<VertexControl,3> input)
-			{
-				TessellationFactors output;
-				float4 tf = 1;
-				float tessValue = _TessValue; float tessMin = _TessMin; float tessMax = _TessMax;
-				float edgeLength = _TessEdgeLength; float tessMaxDisp = _TessMaxDisp;
-				#if defined(ASE_FIXED_TESSELLATION)
-				tf = FixedTess( tessValue );
-				#elif defined(ASE_DISTANCE_TESSELLATION)
-				tf = DistanceBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, tessValue, tessMin, tessMax, GetObjectToWorldMatrix(), _WorldSpaceCameraPos );
-				#elif defined(ASE_LENGTH_TESSELLATION)
-				tf = EdgeLengthBasedTess(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams );
-				#elif defined(ASE_LENGTH_CULL_TESSELLATION)
-				tf = EdgeLengthBasedTessCull(input[0].vertex, input[1].vertex, input[2].vertex, edgeLength, tessMaxDisp, GetObjectToWorldMatrix(), _WorldSpaceCameraPos, _ScreenParams, unity_CameraWorldClipPlanes );
-				#endif
-				output.edge[0] = tf.x; output.edge[1] = tf.y; output.edge[2] = tf.z; output.inside = tf.w;
-				return output;
-			}
-
-			[domain("tri")]
-			[partitioning("fractional_odd")]
-			[outputtopology("triangle_cw")]
-			[patchconstantfunc("TessellationFunction")]
-			[outputcontrolpoints(3)]
-			VertexControl HullFunction(InputPatch<VertexControl, 3> patch, uint id : SV_OutputControlPointID)
-			{
-				return patch[id];
-			}
-
-			[domain("tri")]
-			PackedVaryings DomainFunction(TessellationFactors factors, OutputPatch<VertexControl, 3> patch, float3 bary : SV_DomainLocation)
-			{
-				Attributes output = (Attributes) 0;
-				output.positionOS = patch[0].vertex * bary.x + patch[1].vertex * bary.y + patch[2].vertex * bary.z;
-				output.normalOS = patch[0].normalOS * bary.x + patch[1].normalOS * bary.y + patch[2].normalOS * bary.z;
-				output.ase_color = patch[0].ase_color * bary.x + patch[1].ase_color * bary.y + patch[2].ase_color * bary.z;
-				output.ase_texcoord = patch[0].ase_texcoord * bary.x + patch[1].ase_texcoord * bary.y + patch[2].ase_texcoord * bary.z;
-				#if defined(ASE_PHONG_TESSELLATION)
-				float3 pp[3];
-				for (int i = 0; i < 3; ++i)
-					pp[i] = output.positionOS.xyz - patch[i].normalOS * (dot(output.positionOS.xyz, patch[i].normalOS) - dot(patch[i].vertex.xyz, patch[i].normalOS));
-				float phongStrength = _TessPhongStrength;
-				output.positionOS.xyz = phongStrength * (pp[0]*bary.x + pp[1]*bary.y + pp[2]*bary.z) + (1.0f-phongStrength) * output.positionOS.xyz;
-				#endif
-				UNITY_TRANSFER_INSTANCE_ID(patch[0], output);
-				return VertexFunction(output);
-			}
-			#else
 			PackedVaryings vert ( Attributes input )
 			{
 				return VertexFunction( input );
 			}
-			#endif
 
 			half4 frag(PackedVaryings input ) : SV_TARGET
 			{
 				SurfaceDescription surfaceDescription = (SurfaceDescription)0;
 
-				float2 uv_Diffuse = input.ase_texcoord.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
-				float4 tex2DNode56 = tex2D( _Diffuse, uv_Diffuse );
+				float2 uv_Diffuse = input.effectTexcoord.xy * _Diffuse_ST.xy + _Diffuse_ST.zw;
+				float4 tex2DNode56 = SAMPLE_TEXTURE2D(_Diffuse, sampler_Diffuse, uv_Diffuse );
 				float _Opacity231 = tex2DNode56.a;
-				float4 screenPos = input.ase_texcoord1;
-				float4 ase_screenPosNorm = screenPos / screenPos.w;
-				ase_screenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? ase_screenPosNorm.z : ase_screenPosNorm.z * 0.5 + 0.5;
-				float2 clipScreen217 = abs( ase_screenPosNorm.xy ) * _ScreenParams.xy;
+				float4 screenPos = input.effectTexcoord1;
+				float4 effectScreenPosNorm = screenPos / screenPos.w;
+				effectScreenPosNorm.z = ( UNITY_NEAR_CLIP_VALUE >= 0 ) ? effectScreenPosNorm.z : effectScreenPosNorm.z * 0.5 + 0.5;
+				float2 clipScreen217 = abs( effectScreenPosNorm.xy ) * _ScreenParams.xy;
 				float dither217 = Dither8x8Bayer( fmod(clipScreen217.x, 8), fmod(clipScreen217.y, 8) );
-				float3 ase_worldPos = input.ase_texcoord2.xyz;
-				float3 ase_worldViewDir = ( _WorldSpaceCameraPos.xyz - ase_worldPos );
-				ase_worldViewDir = normalize(ase_worldViewDir);
-				float3 normalizeResult214 = normalize( cross( ddy( ase_worldPos ) , ddx( ase_worldPos ) ) );
-				float dotResult200 = dot( ase_worldViewDir , normalizeResult214 );
+				float3 effectWorldPos = input.effectTexcoord2.xyz;
+				float3 effectWorldViewDir = ( _WorldSpaceCameraPos.xyz - effectWorldPos );
+				effectWorldViewDir = normalize(effectWorldViewDir);
+				float3 normalizeResult214 = normalize( cross( ddy( effectWorldPos ) , ddx( effectWorldPos ) ) );
+				float dotResult200 = dot( effectWorldViewDir , normalizeResult214 );
 				float clampResult222 = clamp( ( ( ( 1.0 - ( ( 1.0 - abs( dotResult200 ) ) * 2.0 ) ) * _Opacity231 ) * _HidePower ) , 0.0 , 1.0 );
 				dither217 = step( dither217, clampResult222 );
 				float OpacityDither205 = dither217;
@@ -3796,7 +2482,6 @@ Shader "BK/Impostor"
 				#else
 				float staticSwitch234 = _Opacity231;
 				#endif
-				
 
 				surfaceDescription.Alpha = staticSwitch234;
 				surfaceDescription.AlphaClipThreshold = 0.5;
@@ -3823,10 +2508,9 @@ Shader "BK/Impostor"
 			ENDHLSL
 		}
 
-		
 		Pass
 		{
-			
+
 			Name "MotionVectors"
 			Tags { "LightMode"="MotionVectors" }
 
@@ -3837,21 +2521,14 @@ Shader "BK/Impostor"
 			#define _NORMAL_DROPOFF_TS 1
 			#pragma multi_compile_instancing
 			#pragma multi_compile _ LOD_FADE_CROSSFADE
-			#define ASE_FOG 1
-			#define ASE_TRANSLUCENCY 1
+
 			#define _ALPHATEST_ON 1
 			#pragma shader_feature_local _ALPHATEST_ON
 			#define _NORMALMAP 1
-			#define ASE_SRP_VERSION 170003
-
 
 			#pragma vertex vert
 			#pragma fragment frag
 
-			#if defined(_SPECULAR_SETUP) && defined(_ASE_LIGHTING_SIMPLE)
-				#define _SPECULAR_COLOR 1
-			#endif
-	
             #define SHADERPASS SHADERPASS_MOTION_VECTORS
 
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
@@ -3874,8 +2551,6 @@ Shader "BK/Impostor"
 
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MotionVectorsCommon.hlsl"
 
-			
-
 			struct Attributes
 			{
 				float4 positionOS : POSITION;
@@ -3883,7 +2558,7 @@ Shader "BK/Impostor"
 				#if _ADD_PRECOMPUTED_VELOCITY
 					float3 alembicMotionVector : TEXCOORD5;
 				#endif
-				
+
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 			};
 
@@ -3892,7 +2567,7 @@ Shader "BK/Impostor"
 				float4 positionCS : SV_POSITION;
 				float4 positionCSNoJitter : TEXCOORD0;
 				float4 previousPositionCSNoJitter : TEXCOORD1;
-				
+
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -3915,25 +2590,12 @@ Shader "BK/Impostor"
 			float _WindTrunkContrast;
 			float _VertexOcclusionPower;
 			float _HidePower;
-			#ifdef ASE_TRANSMISSION
-				float _TransmissionShadow;
-			#endif
-			#ifdef ASE_TRANSLUCENCY
 				float _TransStrength;
 				float _TransNormal;
 				float _TransScattering;
 				float _TransDirect;
 				float _TransAmbient;
 				float _TransShadow;
-			#endif
-			#ifdef ASE_TESSELLATION
-				float _TessPhongStrength;
-				float _TessValue;
-				float _TessMin;
-				float _TessMax;
-				float _TessEdgeLength;
-				float _TessMaxDisp;
-			#endif
 			CBUFFER_END
 
 			#ifdef SCENEPICKINGPASS
@@ -3945,31 +2607,12 @@ Shader "BK/Impostor"
 				int _PassValue;
 			#endif
 
-			
-
-			
 			PackedVaryings VertexFunction( Attributes input  )
 			{
 				PackedVaryings output = (PackedVaryings)0;
 				UNITY_SETUP_INSTANCE_ID(input);
 				UNITY_TRANSFER_INSTANCE_ID(input, output);
 				UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-
-				
-
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					float3 defaultVertexValue = input.positionOS.xyz;
-				#else
-					float3 defaultVertexValue = float3(0, 0, 0);
-				#endif
-
-				float3 vertexValue = defaultVertexValue;
-
-				#ifdef ASE_ABSOLUTE_VERTEX_POS
-					input.positionOS.xyz = vertexValue;
-				#else
-					input.positionOS.xyz += vertexValue;
-				#endif
 
 				VertexPositionInputs vertexInput = GetVertexPositionInputs( input.positionOS.xyz );
 
@@ -4005,8 +2648,6 @@ Shader "BK/Impostor"
 				UNITY_SETUP_INSTANCE_ID(input);
 				UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX( input );
 
-				
-
 				float Alpha = 1;
 				float AlphaClipThreshold = 0.5;
 
@@ -4023,229 +2664,10 @@ Shader "BK/Impostor"
 				#else
 					return float4( CalcNdcMotionVectorFromCsPositions( input.positionCSNoJitter, input.previousPositionCSNoJitter ), 0, 0 );
 				#endif
-			}		
+			}
 			ENDHLSL
 		}
-		
+
 	}
-	
-	CustomEditor "UnityEditor.ShaderGraphLitGUI"
-	FallBack "Hidden/Shader Graph/FallbackError"
-	
 	Fallback Off
 }
-/*ASEBEGIN
-Version=19603
-Node;AmplifyShaderEditor.CommentaryNode;150;-6016,1792;Inherit;False;3070.769;864.2947;;25;399;254;113;108;296;294;290;299;111;112;165;109;104;129;105;106;103;102;101;100;164;151;298;297;295;Wind;1,1,1,1;0;0
-Node;AmplifyShaderEditor.CommentaryNode;302;-6016,2816;Inherit;False;577.3333;543;;5;380;293;288;287;55;VertexColor;1,1,1,1;0;0
-Node;AmplifyShaderEditor.CommentaryNode;226;-6016,1152;Inherit;False;2814;511;;18;217;283;224;223;215;222;205;209;216;207;204;200;214;199;213;212;211;210;Dithering;1,1,1,1;0;0
-Node;AmplifyShaderEditor.CommentaryNode;359;-6656,-640;Inherit;False;1565;669;;12;43;38;39;37;46;35;33;306;29;155;28;27;Color Gradient;1,1,1,1;0;0
-Node;AmplifyShaderEditor.CommentaryNode;360;-6016,128;Inherit;False;2428.53;854.9357;Color blend controlled by world-space noise;20;231;339;388;386;367;362;71;72;42;41;50;161;391;392;385;56;58;53;45;48;Color Variation;1,1,1,1;0;0
-Node;AmplifyShaderEditor.CommentaryNode;363;-6656,-1024;Inherit;False;895.731;255.9596;;3;342;65;57;Normal;1,1,1,1;0;0
-Node;AmplifyShaderEditor.WorldPosInputsNode;210;-5968,1456;Inherit;False;0;4;FLOAT3;0;FLOAT;1;FLOAT;2;FLOAT;3
-Node;AmplifyShaderEditor.DdyOpNode;211;-5776,1392;Inherit;False;1;0;FLOAT3;0,0,0;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.DdxOpNode;212;-5776,1488;Inherit;False;1;0;FLOAT3;0,0,0;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.CrossProductOpNode;213;-5648,1424;Inherit;False;2;0;FLOAT3;0,0,0;False;1;FLOAT3;0,0,0;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.WorldNormalVector;27;-6624,-512;Inherit;True;False;1;0;FLOAT3;0,0,1;False;4;FLOAT3;0;FLOAT;1;FLOAT;2;FLOAT;3
-Node;AmplifyShaderEditor.ViewDirInputsCoordNode;199;-5568,1200;Inherit;True;World;False;0;4;FLOAT3;0;FLOAT;1;FLOAT;2;FLOAT;3
-Node;AmplifyShaderEditor.NormalizeNode;214;-5488,1424;Inherit;False;False;1;0;FLOAT3;0,0,0;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.OneMinusNode;29;-6400,-384;Inherit;False;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;28;-6528,-256;Float;False;Property;_GradientPosition;Gradient Position;11;0;Create;True;0;0;0;False;0;False;0.5;0.5;0;1;0;1;FLOAT;0
-Node;AmplifyShaderEditor.DotProductOpNode;200;-5312,1312;Inherit;False;2;0;FLOAT3;0,0,0;False;1;FLOAT3;0,0,0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.TFHCRemapNode;155;-6192,-256;Inherit;False;5;0;FLOAT;0;False;1;FLOAT;0;False;2;FLOAT;1;False;3;FLOAT;-2;False;4;FLOAT;1;False;1;FLOAT;0
-Node;AmplifyShaderEditor.StaticSwitch;306;-6240,-464;Inherit;False;Property;_InvertGradient;Invert Gradient;12;0;Create;True;0;0;0;False;0;False;0;0;0;True;;Toggle;2;Key0;Key1;Create;True;True;All;9;1;FLOAT;0;False;0;FLOAT;0;False;2;FLOAT;0;False;3;FLOAT;0;False;4;FLOAT;0;False;5;FLOAT;0;False;6;FLOAT;0;False;7;FLOAT;0;False;8;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.AbsOpNode;204;-5184,1312;Inherit;False;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;35;-6016,-64;Float;False;Property;_GradientFalloff;Gradient Falloff;10;0;Create;True;0;0;0;False;0;False;2;0.9;0;2;0;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleAddOpNode;33;-5968,-368;Inherit;True;2;2;0;FLOAT;0;False;1;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleDivideOpNode;37;-5712,-192;Inherit;False;2;0;FLOAT;0;False;1;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.OneMinusNode;207;-5056,1312;Inherit;False;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.ColorNode;43;-5712,-576;Float;False;Property;_MainColor;Main Color;3;0;Create;True;0;0;0;False;2;Header(Main Maps);Space(10);False;1,1,1,0;0.4101034,0.7264151,0,1;True;True;0;6;COLOR;0;FLOAT;1;FLOAT;2;FLOAT;3;FLOAT;4;FLOAT3;5
-Node;AmplifyShaderEditor.ColorNode;38;-5712,-384;Float;False;Property;_GradientColor;Gradient Color;9;0;Create;True;0;0;0;False;3;Space(10);Header(Gradient Parameters);Space(10);False;1,1,1,0;0.2224449,0.490566,0.01619794,1;True;True;0;6;COLOR;0;FLOAT;1;FLOAT;2;FLOAT;3;FLOAT;4;FLOAT3;5
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;216;-4880,1280;Inherit;False;2;2;0;FLOAT;0;False;1;FLOAT;2;False;1;FLOAT;0
-Node;AmplifyShaderEditor.LerpOp;46;-5360,-320;Inherit;True;3;0;COLOR;0,0,0,0;False;1;COLOR;0,0,0,0;False;2;FLOAT;0;False;1;COLOR;0
-Node;AmplifyShaderEditor.ColorNode;48;-5328,224;Inherit;False;Property;_ColorVariation;Color Variation;13;0;Create;True;0;0;0;False;3;Space(10);Header(Color Variation);Space(10);False;1,0,0,0;0.1103595,0.2924528,0.2567374,1;True;True;0;6;COLOR;0;FLOAT;1;FLOAT;2;FLOAT;3;FLOAT;4;FLOAT3;5
-Node;AmplifyShaderEditor.RangedFloatNode;45;-5328,400;Inherit;False;Property;_ColorVariationPower;Color Variation Power;14;0;Create;True;0;0;0;False;0;False;1;1;0;1;0;1;FLOAT;0
-Node;AmplifyShaderEditor.OneMinusNode;209;-4736,1296;Inherit;False;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.BlendOpsNode;53;-4944,192;Inherit;True;ColorDodge;True;3;0;COLOR;0,0,0,0;False;1;COLOR;0,0,0,0;False;2;FLOAT;1;False;1;COLOR;0
-Node;AmplifyShaderEditor.LerpOp;58;-4560,176;Inherit;True;3;0;COLOR;0,0,0,0;False;1;COLOR;0,0,0,0;False;2;COLOR;0,0,0,0;False;1;COLOR;0
-Node;AmplifyShaderEditor.SamplerNode;56;-4576,512;Inherit;True;Property;_Diffuse;Diffuse;4;0;Create;True;0;0;0;False;0;False;-1;None;None;True;0;False;white;Auto;False;Object;-1;Auto;Texture2D;8;0;SAMPLER2D;;False;1;FLOAT2;0,0;False;2;FLOAT;0;False;3;FLOAT2;0,0;False;4;FLOAT2;0,0;False;5;FLOAT;1;False;6;FLOAT;0;False;7;SAMPLERSTATE;;False;6;COLOR;0;FLOAT;1;FLOAT;2;FLOAT;3;FLOAT;4;FLOAT3;5
-Node;AmplifyShaderEditor.SamplerNode;385;-4576,736;Inherit;True;Property;_Mask;Mask;6;0;Create;True;0;0;0;False;0;False;-1;None;None;True;0;False;white;Auto;False;Object;-1;Auto;Texture2D;8;0;SAMPLER2D;;False;1;FLOAT2;0,0;False;2;FLOAT;0;False;3;FLOAT2;0,0;False;4;FLOAT2;0,0;False;5;FLOAT;1;False;6;FLOAT;0;False;7;SAMPLERSTATE;;False;6;COLOR;0;FLOAT;1;FLOAT;2;FLOAT;3;FLOAT;4;FLOAT3;5
-Node;AmplifyShaderEditor.ClampOpNode;39;-5548.915,-190.9036;Inherit;False;3;0;FLOAT;0;False;1;FLOAT;0;False;2;FLOAT;1;False;1;FLOAT;0
-Node;AmplifyShaderEditor.WireNode;392;-5471.41,460.96;Inherit;False;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.WireNode;391;-5496.221,423.7485;Inherit;False;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;50;-4864,640;Inherit;False;2;2;0;FLOAT;0;False;1;COLOR;0,0,0,0;False;1;COLOR;0
-Node;AmplifyShaderEditor.WorldPosInputsNode;41;-5984,512;Inherit;False;0;4;FLOAT3;0;FLOAT;1;FLOAT;2;FLOAT;3
-Node;AmplifyShaderEditor.RangedFloatNode;42;-5984,704;Inherit;False;Property;_NoiseScale;Noise Scale;16;0;Create;True;0;0;0;False;0;False;0.5;0.2;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleDivideOpNode;72;-5792,704;Inherit;False;2;0;FLOAT;0;False;1;FLOAT;100;False;1;FLOAT;0
-Node;AmplifyShaderEditor.DynamicAppendNode;71;-5792,560;Inherit;False;FLOAT2;4;0;FLOAT;0;False;1;FLOAT;0;False;2;FLOAT;0;False;3;FLOAT;0;False;1;FLOAT2;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;362;-5632,640;Inherit;False;2;2;0;FLOAT2;0,0;False;1;FLOAT;0;False;1;FLOAT2;0
-Node;AmplifyShaderEditor.SamplerNode;367;-5440,592;Inherit;True;Property;_ColorVariationNoise;Color Variation Noise;15;0;Create;True;0;0;0;False;0;False;-1;None;None;True;0;False;white;Auto;False;Object;-1;Auto;Texture2D;8;0;SAMPLER2D;;False;1;FLOAT2;0,0;False;2;FLOAT;0;False;3;FLOAT2;0,0;False;4;FLOAT2;0,0;False;5;FLOAT;1;False;6;FLOAT;0;False;7;SAMPLERSTATE;;False;6;COLOR;0;FLOAT;1;FLOAT;2;FLOAT;3;FLOAT;4;FLOAT3;5
-Node;AmplifyShaderEditor.VertexColorNode;55;-5984,2880;Inherit;True;0;5;COLOR;0;FLOAT;1;FLOAT;2;FLOAT;3;FLOAT;4
-Node;AmplifyShaderEditor.RegisterLocalVarNode;287;-5696,2880;Inherit;False;MicroWindColor;-1;True;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RegisterLocalVarNode;288;-5696,3008;Inherit;False;BaseWindColor;-1;True;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RegisterLocalVarNode;293;-5696,3136;Inherit;False;DepositLayerColor;-1;True;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;354;-2496,288;Inherit;False;Constant;_Transluency;Transluency;25;0;Create;True;0;0;0;False;0;False;1;0;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.RegisterLocalVarNode;205;-3456,1344;Inherit;False;OpacityDither;-1;True;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;215;-4570.3,1329;Inherit;False;2;2;0;FLOAT;0;False;1;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.StaticSwitch;234;-2496,384;Inherit;False;Property;_HideSides;Hide Sides;1;0;Create;True;0;0;0;False;0;False;0;0;0;True;;Toggle;2;Key0;Key1;Create;True;True;All;9;1;FLOAT;0;False;0;FLOAT;0;False;2;FLOAT;0;False;3;FLOAT;0;False;4;FLOAT;0;False;5;FLOAT;0;False;6;FLOAT;0;False;7;FLOAT;0;False;8;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.GetLocalVarNode;232;-2755.553,352;Inherit;False;231;_Opacity;1;0;OBJECT;;False;1;FLOAT;0
-Node;AmplifyShaderEditor.GetLocalVarNode;233;-2752,449;Inherit;False;205;OpacityDither;1;0;OBJECT;;False;1;FLOAT;0
-Node;AmplifyShaderEditor.ClampOpNode;222;-4000,1280;Inherit;False;3;0;FLOAT;0;False;1;FLOAT;0;False;2;FLOAT;1;False;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;224;-4224,1280;Inherit;True;2;2;0;FLOAT;0;False;1;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;223;-4576,1440;Inherit;False;Property;_HidePower;Hide Power;2;0;Create;True;0;0;0;False;0;False;2.5;4.5;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.GetLocalVarNode;283;-4784,1488;Inherit;False;231;_Opacity;1;0;OBJECT;;False;1;FLOAT;0
-Node;AmplifyShaderEditor.DitheringNode;217;-3651,1344;Inherit;False;1;False;4;0;FLOAT;0;False;1;SAMPLER2D;;False;2;FLOAT4;0,0,0,0;False;3;SAMPLERSTATE;;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RegisterLocalVarNode;380;-5696,3264;Inherit;False;VertexOcclusion;-1;True;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;383;-2762.681,968.1882;Inherit;False;Property;_VertexOcclusionPower;Vertex Occlusion Power;8;0;Create;True;0;0;0;False;0;False;0;0;0;1;0;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;57;-6624,-960;Float;False;Property;_NormalPower;Normal Power;7;0;Create;True;0;0;0;False;0;False;1;0;0;1;0;1;FLOAT;0
-Node;AmplifyShaderEditor.SamplerNode;65;-6336,-960;Inherit;True;Property;_Normal;Normal;5;0;Create;True;0;0;0;False;0;False;-1;None;None;True;0;True;bump;Auto;True;Object;-1;Auto;Texture2D;8;0;SAMPLER2D;;False;1;FLOAT2;0,0;False;2;FLOAT;0;False;3;FLOAT2;0,0;False;4;FLOAT2;0,0;False;5;FLOAT;1;False;6;FLOAT;0;False;7;SAMPLERSTATE;;False;6;FLOAT3;0;FLOAT;1;FLOAT;2;FLOAT;3;FLOAT;4;FLOAT3;5
-Node;AmplifyShaderEditor.RegisterLocalVarNode;342;-6016,-960;Inherit;False;_Normal;-1;True;1;0;FLOAT3;0,0,0;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.GetLocalVarNode;153;-2726.159,580.5167;Inherit;False;151;BaseWind;1;0;OBJECT;;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.OneMinusNode;295;-4832,2368;Inherit;False;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleContrastOpNode;298;-4480,2464;Inherit;False;2;1;COLOR;0,0,0,0;False;0;FLOAT;0;False;1;COLOR;0
-Node;AmplifyShaderEditor.RegisterLocalVarNode;151;-3200,1920;Inherit;False;BaseWind;-1;True;1;0;FLOAT3;0,0,0;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;164;-3456,1920;Inherit;False;2;2;0;FLOAT3;0,0,0;False;1;FLOAT;0;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.SimpleTimeNode;100;-5888,1920;Inherit;False;1;0;FLOAT;1;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;101;-5888,2048;Inherit;False;Global;WindSpeed;Wind Speed;20;1;[HideInInspector];Create;True;0;0;0;False;0;False;1;1;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;102;-5632,1968;Inherit;False;2;2;0;FLOAT;0;False;1;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.SinOpNode;103;-5376,1856;Inherit;False;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.CosOpNode;106;-5376,2112;Inherit;False;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;105;-5376,1984;Inherit;False;Global;WindPower;Wind Power;21;1;[HideInInspector];Create;True;0;0;0;False;0;False;0.01;0.5;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;129;-5120,1984;Inherit;False;2;2;0;FLOAT;0;False;1;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;104;-4864,1856;Inherit;False;2;2;0;FLOAT;0;False;1;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;109;-4608,2096;Inherit;False;2;2;0;FLOAT;0;False;1;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;165;-3712,2112;Inherit;False;Property;_WindMultiplier;BaseWind Multiplier;17;0;Create;False;0;0;0;False;3;Space(10);Header(Multipliers);Space(10);False;1;1;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;112;-4096,1856;Inherit;False;2;2;0;FLOAT;0;False;1;COLOR;0,0,0,0;False;1;COLOR;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;111;-4096,2096;Inherit;False;2;2;0;FLOAT;0;False;1;COLOR;0,0,0,0;False;1;COLOR;0
-Node;AmplifyShaderEditor.SaturateNode;299;-4256,2464;Inherit;False;1;0;COLOR;0,0,0,0;False;1;COLOR;0
-Node;AmplifyShaderEditor.GetLocalVarNode;290;-5056,2368;Inherit;False;288;BaseWindColor;1;0;OBJECT;;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;294;-4896,2464;Inherit;False;Property;_WindTrunkPosition;Wind Trunk Position;18;0;Create;True;0;0;0;False;1;Space(10);False;0;1;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;296;-4896,2560;Inherit;False;Property;_WindTrunkContrast;Wind Trunk Contrast;19;0;Create;True;0;0;0;False;0;False;10;0;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;108;-4864,2176;Inherit;False;2;2;0;FLOAT;0;False;1;FLOAT;0.5;False;1;FLOAT;0
-Node;AmplifyShaderEditor.DynamicAppendNode;113;-3920,1920;Inherit;False;FLOAT3;4;0;FLOAT;0;False;1;FLOAT;0;False;2;FLOAT;0;False;3;FLOAT;0;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.WorldToObjectTransfNode;254;-3712,1856;Inherit;False;1;0;FLOAT4;0,0,0,1;False;5;FLOAT4;0;FLOAT;1;FLOAT;2;FLOAT;3;FLOAT;4
-Node;AmplifyShaderEditor.FunctionNode;399;-5376,2240;Inherit;False;BK_Wind;-1;;2;4af8ddaf9dd38fe448a285c0087001a4;0;0;2;FLOAT3;56;FLOAT;57
-Node;AmplifyShaderEditor.LerpOp;386;-3968,176;Inherit;False;3;0;COLOR;0,0,0,0;False;1;COLOR;0,0,0,0;False;2;FLOAT;0;False;1;COLOR;0
-Node;AmplifyShaderEditor.SimpleMultiplyOpNode;388;-4144,448;Inherit;False;2;2;0;FLOAT;0;False;1;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.RegisterLocalVarNode;339;-3808,176;Inherit;False;_Albedo;-1;True;1;0;COLOR;0,0,0,0;False;1;COLOR;0
-Node;AmplifyShaderEditor.RegisterLocalVarNode;231;-3808,608;Inherit;False;_Opacity;-1;True;1;0;FLOAT;0;False;1;FLOAT;0
-Node;AmplifyShaderEditor.GetLocalVarNode;346;-2432,0;Inherit;False;339;_Albedo;1;0;OBJECT;;False;1;COLOR;0
-Node;AmplifyShaderEditor.GetLocalVarNode;384;-2432,96;Inherit;False;342;_Normal;1;0;OBJECT;;False;1;FLOAT3;0
-Node;AmplifyShaderEditor.IntNode;402;-2000.134,-17.06012;Inherit;False;Property;_Cull;Render Face;0;1;[Enum];Create;False;1;;0;1;Front,2,Back,1,Both,0;True;0;False;2;2;False;0;1;INT;0
-Node;AmplifyShaderEditor.RangedFloatNode;413;-2434.767,483.944;Inherit;False;Constant;_Float0;Float 0;22;0;Create;True;0;0;0;False;0;False;0.5;0;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.RangedFloatNode;414;-2445.068,194.1941;Inherit;False;Constant;_Float1;Float 0;22;0;Create;True;0;0;0;False;0;False;0.1;0;0;0;0;1;FLOAT;0
-Node;AmplifyShaderEditor.PowerNode;161;-5120,640;Inherit;False;True;2;0;COLOR;0,0,0,0;False;1;FLOAT;3;False;1;COLOR;0
-Node;AmplifyShaderEditor.PowerNode;297;-4640,2432;Inherit;False;True;2;0;FLOAT;0;False;1;FLOAT;1;False;1;FLOAT;0
-Node;AmplifyShaderEditor.PowerNode;382;-2442.681,820.1882;Inherit;False;True;2;0;FLOAT;0;False;1;FLOAT;1;False;1;FLOAT;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;403;-1989.13,120.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;ExtraPrePass;0;0;ExtraPrePass;5;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;True;1;1;False;;0;False;;0;1;False;;0;False;;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;True;True;True;True;0;False;;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;0;False;False;0;;0;0;Standard;0;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;404;-1989.13,120.9673;Float;False;True;-1;2;UnityEditor.ShaderGraphLitGUI;0;12;BK/Impostor;94348b07e5e8bab40bd6c8a1e3df54cd;True;Forward;0;1;Forward;21;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;True;1;1;False;;0;False;;1;1;False;;0;False;;False;False;False;False;False;False;False;False;False;False;False;False;False;False;True;True;True;True;True;0;False;;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;1;LightMode=UniversalForwardOnly;False;False;0;;0;0;Standard;44;Lighting Model;0;0;Workflow;1;0;Surface;0;0;  Refraction Model;0;0;  Blend;0;0;Two Sided;1;0;Fragment Normal Space,InvertActionOnDeselection;0;0;Forward Only;1;0;Transmission;0;0;  Transmission Shadow;0.5,False,;0;Translucency;1;638341840157624422;  Translucency Strength;1,False,;0;  Normal Distortion;0.5,False,;0;  Scattering;2,False,;0;  Direct;0.9,False,;0;  Ambient;0.1,False,;0;  Shadow;0.5,False,;0;Cast Shadows;1;0;  Use Shadow Threshold;0;0;Receive Shadows;1;0;Receive SSAO;1;0;Motion Vectors;1;0;  Add Precomputed Velocity;0;0;GPU Instancing;1;0;LOD CrossFade;1;0;Built-in Fog;1;0;_FinalColorxAlpha;0;0;Meta Pass;1;0;Override Baked GI;0;0;Extra Pre Pass;0;0;Tessellation;0;0;  Phong;0;0;  Strength;0.5,False,;0;  Type;0;0;  Tess;16,False,;0;  Min;10,False,;0;  Max;25,False,;0;  Edge Length;16,False,;0;  Max Displacement;25,False,;0;Write Depth;0;0;  Early Z;0;0;Vertex Position,InvertActionOnDeselection;1;0;Debug Display;0;0;Clear Coat;0;0;0;11;False;True;True;True;True;True;True;False;True;True;True;False;;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;405;-1989.13,120.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;ShadowCaster;0;2;ShadowCaster;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;False;False;True;False;False;False;False;0;False;;False;False;False;False;False;False;False;False;False;True;1;False;;True;3;False;;False;True;1;LightMode=ShadowCaster;False;False;0;;0;0;Standard;0;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;406;-1989.13,120.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;DepthOnly;0;3;DepthOnly;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;False;False;True;True;False;False;False;0;False;;False;False;False;False;False;False;False;False;False;True;1;False;;False;False;True;1;LightMode=DepthOnly;False;False;0;;0;0;Standard;0;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;407;-1989.13,120.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;Meta;0;4;Meta;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;False;False;False;False;False;False;False;False;False;False;False;False;False;True;2;False;;False;False;False;False;False;False;False;False;False;False;False;False;False;False;True;1;LightMode=Meta;False;False;0;;0;0;Standard;0;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;408;-1989.13,120.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;Universal2D;0;5;Universal2D;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;True;1;1;False;;0;False;;1;1;False;;0;False;;False;False;False;False;False;False;False;False;False;False;False;False;False;False;True;True;True;True;True;0;False;;False;False;False;False;False;False;False;False;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;1;LightMode=Universal2D;False;False;0;;0;0;Standard;0;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;409;-1989.13,120.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;DepthNormals;0;6;DepthNormals;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;True;1;1;False;;0;False;;0;1;False;;0;False;;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;True;1;False;;True;3;False;;False;True;1;LightMode=DepthNormalsOnly;False;False;0;;0;0;Standard;0;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;410;-1989.13,120.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;GBuffer;0;7;GBuffer;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;True;1;1;False;;0;False;;0;1;False;;0;False;;False;False;False;False;False;False;False;False;False;False;False;False;False;False;True;True;True;True;True;0;False;;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;1;LightMode=UniversalGBuffer;False;False;0;;0;0;Standard;0;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;411;-1989.13,120.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;SceneSelectionPass;0;8;SceneSelectionPass;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;2;False;;False;False;False;False;False;False;False;False;False;False;False;False;False;False;True;1;LightMode=SceneSelectionPass;False;False;0;;0;0;Standard;0;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;412;-1989.13,120.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;ScenePickingPass;0;9;ScenePickingPass;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;True;1;LightMode=Picking;False;False;0;;0;0;Standard;0;False;0
-Node;AmplifyShaderEditor.TemplateMultiPassMasterNode;415;-1989.13,220.9673;Float;False;False;-1;2;UnityEditor.ShaderGraphLitGUI;0;1;New Amplify Shader;94348b07e5e8bab40bd6c8a1e3df54cd;True;MotionVectors;0;10;MotionVectors;0;False;False;False;False;False;False;False;False;False;False;False;False;True;0;False;;False;True;0;False;;False;False;False;False;False;False;False;False;False;True;False;0;False;;255;False;;255;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;0;False;;False;True;1;False;;True;3;False;;True;True;0;False;;0;False;;True;4;RenderPipeline=UniversalPipeline;RenderType=Opaque=RenderType;Queue=Geometry=Queue=0;UniversalMaterialType=Lit;True;5;True;12;all;0;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;False;True;True;True;False;False;0;False;;False;False;False;False;False;False;False;False;False;False;False;False;True;1;LightMode=MotionVectors;False;False;0;;0;0;Standard;0;False;0
-WireConnection;211;0;210;0
-WireConnection;212;0;210;0
-WireConnection;213;0;211;0
-WireConnection;213;1;212;0
-WireConnection;214;0;213;0
-WireConnection;29;0;27;2
-WireConnection;200;0;199;0
-WireConnection;200;1;214;0
-WireConnection;155;0;28;0
-WireConnection;306;1;27;2
-WireConnection;306;0;29;0
-WireConnection;204;0;200;0
-WireConnection;33;0;306;0
-WireConnection;33;1;155;0
-WireConnection;37;0;33;0
-WireConnection;37;1;35;0
-WireConnection;207;0;204;0
-WireConnection;216;0;207;0
-WireConnection;46;0;43;0
-WireConnection;46;1;38;0
-WireConnection;46;2;39;0
-WireConnection;209;0;216;0
-WireConnection;53;0;46;0
-WireConnection;53;1;48;0
-WireConnection;53;2;45;0
-WireConnection;58;0;46;0
-WireConnection;58;1;53;0
-WireConnection;58;2;50;0
-WireConnection;39;0;37;0
-WireConnection;392;0;391;0
-WireConnection;391;0;43;4
-WireConnection;50;0;45;0
-WireConnection;50;1;161;0
-WireConnection;72;0;42;0
-WireConnection;71;0;41;1
-WireConnection;71;1;41;3
-WireConnection;362;0;71;0
-WireConnection;362;1;72;0
-WireConnection;367;1;362;0
-WireConnection;287;0;55;1
-WireConnection;288;0;55;2
-WireConnection;293;0;55;3
-WireConnection;205;0;217;0
-WireConnection;215;0;209;0
-WireConnection;215;1;283;0
-WireConnection;234;1;232;0
-WireConnection;234;0;233;0
-WireConnection;222;0;224;0
-WireConnection;224;0;215;0
-WireConnection;224;1;223;0
-WireConnection;217;0;222;0
-WireConnection;380;0;55;4
-WireConnection;65;5;57;0
-WireConnection;342;0;65;0
-WireConnection;295;0;290;0
-WireConnection;298;1;297;0
-WireConnection;298;0;296;0
-WireConnection;151;0;164;0
-WireConnection;164;0;113;0
-WireConnection;164;1;165;0
-WireConnection;102;0;100;0
-WireConnection;102;1;101;0
-WireConnection;103;0;102;0
-WireConnection;106;0;102;0
-WireConnection;129;0;105;0
-WireConnection;129;1;399;57
-WireConnection;104;0;103;0
-WireConnection;104;1;129;0
-WireConnection;109;0;106;0
-WireConnection;109;1;108;0
-WireConnection;112;0;104;0
-WireConnection;112;1;299;0
-WireConnection;111;0;109;0
-WireConnection;111;1;299;0
-WireConnection;299;0;298;0
-WireConnection;108;0;129;0
-WireConnection;113;0;112;0
-WireConnection;113;2;111;0
-WireConnection;254;0;113;0
-WireConnection;386;0;56;0
-WireConnection;386;1;58;0
-WireConnection;386;2;388;0
-WireConnection;388;0;392;0
-WireConnection;388;1;385;3
-WireConnection;339;0;386;0
-WireConnection;231;0;56;4
-WireConnection;161;0;367;0
-WireConnection;297;0;295;0
-WireConnection;297;1;294;0
-WireConnection;382;0;385;2
-WireConnection;382;1;383;0
-WireConnection;404;0;346;0
-WireConnection;404;1;384;0
-WireConnection;404;4;414;0
-WireConnection;404;5;382;0
-WireConnection;404;6;234;0
-WireConnection;404;7;413;0
-WireConnection;404;15;354;0
-WireConnection;404;8;153;0
-ASEEND*/
-//CHKSM=8924677F4A78E248BC9683C3C9DBD8F0CA49E0CB

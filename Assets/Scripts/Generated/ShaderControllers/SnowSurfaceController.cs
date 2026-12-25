@@ -33,87 +33,75 @@ public static class SnowSurfaceController
         if (IsTargetMaterial(material)) material.SetTexture(PropertyId__HeightMap_3, value);
     }
 
-    private static readonly int PropertyId__SnowlHeight_4 = Shader.PropertyToID("_SnowlHeight");
-    public static void SetSnowlHeight(Material material, float value)
-    {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__SnowlHeight_4, value);
-    }
-
-    private static readonly int PropertyId__SnowThickness_5 = Shader.PropertyToID("_SnowThickness");
+    private static readonly int PropertyId__SnowThickness_4 = Shader.PropertyToID("_SnowThickness");
     public static void SetSnowThickness(Material material, float value)
     {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__SnowThickness_5, value);
+        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__SnowThickness_4, value);
     }
 
-    private static readonly int PropertyId__SnowAmplitude_6 = Shader.PropertyToID("_SnowAmplitude");
+    private static readonly int PropertyId__SnowAmplitude_5 = Shader.PropertyToID("_SnowAmplitude");
     public static void SetSnowAmplitude(Material material, float value)
     {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__SnowAmplitude_6, value);
+        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__SnowAmplitude_5, value);
     }
 
-    private static readonly int PropertyId__NormalMap_7 = Shader.PropertyToID("_NormalMap");
+    private static readonly int PropertyId__NormalMap_6 = Shader.PropertyToID("_NormalMap");
     public static void SetNormalMap(Material material, Texture value)
     {
-        if (IsTargetMaterial(material)) material.SetTexture(PropertyId__NormalMap_7, value);
+        if (IsTargetMaterial(material)) material.SetTexture(PropertyId__NormalMap_6, value);
     }
 
-    private static readonly int PropertyId__NormalStrength_8 = Shader.PropertyToID("_NormalStrength");
+    private static readonly int PropertyId__NormalStrength_7 = Shader.PropertyToID("_NormalStrength");
     public static void SetNormalStrength(Material material, float value)
     {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__NormalStrength_8, value);
+        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__NormalStrength_7, value);
     }
 
-    private static readonly int PropertyId__NoiseScale_9 = Shader.PropertyToID("_NoiseScale");
-    public static void SetNoiseScale(Material material, float value)
-    {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__NoiseScale_9, value);
-    }
-
-    private static readonly int PropertyId__TrackRT_10 = Shader.PropertyToID("_TrackRT");
+    private static readonly int PropertyId__TrackRT_8 = Shader.PropertyToID("_TrackRT");
     public static void SetTrackRT(Material material, Texture value)
     {
-        if (IsTargetMaterial(material)) material.SetTexture(PropertyId__TrackRT_10, value);
+        if (IsTargetMaterial(material)) material.SetTexture(PropertyId__TrackRT_8, value);
     }
 
-    private static readonly int PropertyId__TrackDepth_11 = Shader.PropertyToID("_TrackDepth");
+    private static readonly int PropertyId__TrackDepth_9 = Shader.PropertyToID("_TrackDepth");
     public static void SetTrackDepth(Material material, float value)
     {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__TrackDepth_11, value);
+        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__TrackDepth_9, value);
     }
 
-    private static readonly int PropertyId__RidgeHeight_12 = Shader.PropertyToID("_RidgeHeight");
+    private static readonly int PropertyId__RidgeHeight_10 = Shader.PropertyToID("_RidgeHeight");
     public static void SetRidgeHeight(Material material, float value)
     {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__RidgeHeight_12, value);
+        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__RidgeHeight_10, value);
     }
 
-    private static readonly int PropertyId__QueueOffset_13 = Shader.PropertyToID("_QueueOffset");
+    private static readonly int PropertyId__QueueOffset_11 = Shader.PropertyToID("_QueueOffset");
     public static void Set_QueueOffset(Material material, float value)
     {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__QueueOffset_13, value);
+        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__QueueOffset_11, value);
     }
 
-    private static readonly int PropertyId__QueueControl_14 = Shader.PropertyToID("_QueueControl");
+    private static readonly int PropertyId__QueueControl_12 = Shader.PropertyToID("_QueueControl");
     public static void Set_QueueControl(Material material, float value)
     {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__QueueControl_14, value);
+        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__QueueControl_12, value);
     }
 
-    private static readonly int PropertyId_unity_Lightmaps_15 = Shader.PropertyToID("unity_Lightmaps");
+    private static readonly int PropertyId_unity_Lightmaps_13 = Shader.PropertyToID("unity_Lightmaps");
     public static void Setunity_Lightmaps(Material material, Texture value)
     {
-        if (IsTargetMaterial(material)) material.SetTexture(PropertyId_unity_Lightmaps_15, value);
+        if (IsTargetMaterial(material)) material.SetTexture(PropertyId_unity_Lightmaps_13, value);
     }
 
-    private static readonly int PropertyId_unity_LightmapsInd_16 = Shader.PropertyToID("unity_LightmapsInd");
+    private static readonly int PropertyId_unity_LightmapsInd_14 = Shader.PropertyToID("unity_LightmapsInd");
     public static void Setunity_LightmapsInd(Material material, Texture value)
     {
-        if (IsTargetMaterial(material)) material.SetTexture(PropertyId_unity_LightmapsInd_16, value);
+        if (IsTargetMaterial(material)) material.SetTexture(PropertyId_unity_LightmapsInd_14, value);
     }
 
-    private static readonly int PropertyId_unity_ShadowMasks_17 = Shader.PropertyToID("unity_ShadowMasks");
+    private static readonly int PropertyId_unity_ShadowMasks_15 = Shader.PropertyToID("unity_ShadowMasks");
     public static void Setunity_ShadowMasks(Material material, Texture value)
     {
-        if (IsTargetMaterial(material)) material.SetTexture(PropertyId_unity_ShadowMasks_17, value);
+        if (IsTargetMaterial(material)) material.SetTexture(PropertyId_unity_ShadowMasks_15, value);
     }
 }
