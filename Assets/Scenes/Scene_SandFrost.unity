@@ -163,8 +163,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f671b3b722df48479c1fbaa4da63d2d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Base.CameraManager
-  footprintBrushLayer: 7
-  trackSmoothing: 0.35
 --- !u!1001 &82620412
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -277,7 +275,7 @@ MonoBehaviour:
   texResolution: 512
   snowSurfaceShader: {fileID: -6465566751694194690, guid: 6c4793f8580e6b94f9d81c6d82fc11ba, type: 3}
   sandSurfaceShader: {fileID: -6465566751694194690, guid: e9cb9ab6d0b87bb48b54de7d2f39735c, type: 3}
-  footprintBrushShader: {fileID: 4800000, guid: 539e8f8bb4a34e4099bf2b74d44fa8c7, type: 3}
+  footprintBrushMaterial: {fileID: 2100000, guid: d45196cda0c740e08ae2de7920f8af8f, type: 2}
   groundMask:
     serializedVersion: 2
     m_Bits: 65

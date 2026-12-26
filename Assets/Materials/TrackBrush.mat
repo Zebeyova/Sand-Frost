@@ -27,11 +27,18 @@ Material:
         m_Texture: {fileID: 2800000, guid: 503cd53e9635b0046bb6e16630f54701, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _EdgeSoftness: 0.2
-    - _RidgeStrength: 0.9
-    - _Strength: 1
-    m_Colors: []
+    - _EdgeSoftness: 0.5
+    - _RidgeStrength: 0.2
+    - _SegmentHalfLength: 0
+    - _Strength: 0.8
+    - _TrackRadius: 0.25
+    m_Colors:
+    - _BrushSize: {r: 1, g: 1, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

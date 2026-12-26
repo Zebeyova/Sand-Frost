@@ -15,16 +15,16 @@ public static class TrackBrushController
         if (IsTargetMaterial(material)) material.SetTexture(PropertyId__MainTex_0, value);
     }
 
-    private static readonly int PropertyId__BrushSize_1 = Shader.PropertyToID("_BrushSize");
-    public static void SetBrush_Size(Material material, Vector4 value)
+    private static readonly int PropertyId__SegmentEnds_1 = Shader.PropertyToID("_SegmentEnds");
+    public static void SetSegment_Ends(Material material, Vector4 value)
     {
-        if (IsTargetMaterial(material)) material.SetVector(PropertyId__BrushSize_1, value);
+        if (IsTargetMaterial(material)) material.SetVector(PropertyId__SegmentEnds_1, value);
     }
 
-    private static readonly int PropertyId__SegmentHalfLength_2 = Shader.PropertyToID("_SegmentHalfLength");
-    public static void SetSegment_Half_Length(Material material, float value)
+    private static readonly int PropertyId__PatchSize_2 = Shader.PropertyToID("_PatchSize");
+    public static void SetPatch_Size(Material material, Vector4 value)
     {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__SegmentHalfLength_2, value);
+        if (IsTargetMaterial(material)) material.SetVector(PropertyId__PatchSize_2, value);
     }
 
     private static readonly int PropertyId__TrackRadius_3 = Shader.PropertyToID("_TrackRadius");
@@ -51,9 +51,4 @@ public static class TrackBrushController
         if (IsTargetMaterial(material)) material.SetFloat(PropertyId__EdgeSoftness_6, value);
     }
 
-    private static readonly int PropertyId__Smoothing_7 = Shader.PropertyToID("_Smoothing");
-    public static void SetSmoothing(Material material, float value)
-    {
-        if (IsTargetMaterial(material)) material.SetFloat(PropertyId__Smoothing_7, value);
-    }
 }

@@ -15,12 +15,13 @@ namespace Assets.Scripts.TrackSystem
         [Min(0f)] public float meshBottomDepth = 0.125f;
         [Min(0f)] public float surfaceOffset = 0.002f;
         public int meshResolution = 64;
+        [Tooltip("每边轨迹采样间隔数。相邻地块共用边界位置，因此贴图边长为间隔数加一。")]
         public int texResolution = 128;
 
         [Header("Surface")]
         public Shader snowSurfaceShader;
         public Shader sandSurfaceShader;
-        public Shader footprintBrushShader;
+        public Material footprintBrushMaterial;
         public LayerMask groundMask;
         public bool snowEnabled;
 
@@ -216,13 +217,14 @@ namespace Assets.Scripts.TrackSystem
 
         public bool AddTrackSegment(Vector3 start, Vector3 end, float width, float strength)
         {
-            if (!IsConfigured || !_readyForFootprints || footprintBrushShader == null || width <= 0f || strength <= 0f)
+            if (!IsConfigured || !_readyForFootprints || footprintBrushMaterial == null || width <= 0f || strength <= 0f)
                 return false;
 
+            // A capsule covers the full segment. Send both original endpoints to every affected patch.
             Vector3 localStart = transform.InverseTransformPoint(start);
             Vector3 localEnd = transform.InverseTransformPoint(end);
             float softness = Mathf.Clamp(trackEdgeSoftness, 0.01f, 0.5f);
-            float outerRadius = width * 0.5f * (1f + softness);
+            float outerRadius = Mathf.Max(0.005f, width * 0.5f) * (1f + softness);
             Vector3 scale = transform.lossyScale;
 
             float paddingX = outerRadius / Mathf.Max(Mathf.Abs(scale.x), 0.0001f) + patchSize / Mathf.Max(64, texResolution);
@@ -259,7 +261,7 @@ namespace Assets.Scripts.TrackSystem
         private bool TryDrawSegment(Patch patch, PendingTrackSegment segment)
         {
             return patch != null && patch.IsInitialized && patch.AddTrackSegment(segment.Start, segment.End,
-                segment.Width, segment.Strength, segment.RidgeStrength, segment.EdgeSoftness, footprintBrushShader);
+                segment.Width, segment.Strength, segment.RidgeStrength, segment.EdgeSoftness, footprintBrushMaterial);
         }
 
         private Vector2Int WorldToPatchCoordinate(Vector3 worldPosition)
@@ -335,6 +337,8 @@ namespace Assets.Scripts.TrackSystem
 
                 if (patch == null) yield break;
 
+                // Snow mode may change while the mesh and its buffers are being built.
+                patch.SetSnowEnabled(snowEnabled);
                 go.SetActive(true);
                 _patches.Add(coordinate, patch);
                 FlushReadyTracks();
@@ -382,8 +386,20 @@ namespace Assets.Scripts.TrackSystem
             Vector2Int farthest = default;
             float maxDistance = -1f;
 
+            // At the 3x3 budget, a retained corner can be farther than an outgoing neighbour.
+            // Prefer eviction outside the new window so an existing track is not cleared on a tile change.
+            bool foundOutside = false;
             foreach (KeyValuePair<Vector2Int, Patch> pair in _patches)
             {
+                bool outside = Mathf.Abs(pair.Key.x - _queuedCenter.x) > preloadRadius ||
+                               Mathf.Abs(pair.Key.y - _queuedCenter.y) > preloadRadius;
+                if (foundOutside && !outside) continue;
+                if (outside && !foundOutside)
+                {
+                    foundOutside = true;
+                    maxDistance = -1f;
+                }
+
                 Vector3 localCenter = new((pair.Key.x + 0.5f) * patchSize, 0f, (pair.Key.y + 0.5f) * patchSize);
                 Vector3 worldCenter = transform.TransformPoint(localCenter);
                 worldCenter.y = reference.y;

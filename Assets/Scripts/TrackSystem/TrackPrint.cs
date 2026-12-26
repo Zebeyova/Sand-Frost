@@ -12,6 +12,9 @@ namespace Assets.Scripts.TrackSystem
         [Min(0.01f)] public float raycastDistance = 0.7f;
         [Min(0f)] public float groundContactTolerance = 0.12f;
 
+        [Tooltip("Seconds to keep the last contact across a missed ground probe. Jumps still break the track.")]
+        [Range(0f, 0.15f)] public float groundGraceTime = 0.06f;
+
         [Header("Continuous Track")]
         [Min(0.01f)] public float trackWidth = 0.5f;
         [Min(0.001f)] public float minSegmentDistance = 0.05f;
@@ -25,6 +28,9 @@ namespace Assets.Scripts.TrackSystem
         private Vector3 _lastGroundPoint;
         private bool _hasGroundPoint;
         private float _lastDrawTime;
+        private Vector3 _lastContact;
+        private float _lastContactTime;
+        private bool _missedContact;
 
         private void Awake()
         {
@@ -48,34 +54,69 @@ namespace Assets.Scripts.TrackSystem
             }
 
             manager.SetPlayer(_controller != null ? _controller.transform : transform);
-            if (!TryGetGroundPoint(out Vector3 point))
+            if ((_controller != null && !_controller.enabled) ||
+                (_movement != null && (!_movement.isActiveAndEnabled ||
+                    _movement.CurrentState == Character.ThirdPersonController.CharacterState.Jump ||
+                    _movement.CurrentState == Character.ThirdPersonController.CharacterState.Fall)))
             {
                 _hasGroundPoint = false;
                 return;
             }
 
-            if (_hasGroundPoint && (point - _lastGroundPoint).sqrMagnitude > maxSegmentLength * maxSegmentLength)
+            float now = Time.time;
+            if (!TryGetGroundPoint(out Vector3 point))
+            {
+                _missedContact = true;
+                if (now - _lastContactTime >= groundGraceTime)
+                    _hasGroundPoint = false;
+                return;
+            }
+
+            if ((_missedContact && now - _lastContactTime > groundGraceTime) ||
+                (point - _lastGroundPoint).sqrMagnitude > maxSegmentLength * maxSegmentLength)
                 _hasGroundPoint = false;
 
-            Vector3 planarDelta = point - _lastGroundPoint;
-            planarDelta.y = 0f;
-            float spacing = Mathf.Min(Mathf.Max(0.001f, minSegmentDistance), Mathf.Max(0.01f, trackWidth) * 0.25f);
-            if (_hasGroundPoint && (planarDelta.sqrMagnitude < spacing * spacing || Time.time - _lastDrawTime < minDrawInterval))
-                return;
+            _missedContact = false;
+            _lastContactTime = now;
+            Vector3 previous = _lastContact;
+            _lastContact = point;
+
+            float spacing = Mathf.Min(Mathf.Max(0.001f, minSegmentDistance), trackWidth * 0.25f);
+            if (_hasGroundPoint)
+            {
+                // Preserve the last real corner even when it falls between two timed draws.
+                Vector2 incoming = Planar(previous - _lastGroundPoint);
+                Vector2 outgoing = Planar(point - previous);
+                if (incoming.sqrMagnitude >= spacing * spacing && outgoing.sqrMagnitude > 0.000001f &&
+                    Vector2.Dot(incoming, outgoing) < 0.8660254f * incoming.magnitude * outgoing.magnitude)
+                {
+                    if (!manager.AddTrackSegment(_lastGroundPoint, previous, trackWidth, strength)) return;
+                    _lastGroundPoint = previous;
+                    _lastDrawTime = now;
+                }
+
+                float distanceSquared = Planar(point - _lastGroundPoint).sqrMagnitude;
+                float maxSpacing = trackWidth * 0.25f;
+                if (distanceSquared < spacing * spacing ||
+                    (distanceSquared < maxSpacing * maxSpacing && now - _lastDrawTime < minDrawInterval))
+                    return;
+            }
 
             Vector3 start = _hasGroundPoint ? _lastGroundPoint : point;
             if (!manager.AddTrackSegment(start, point, trackWidth, strength)) return;
 
             _lastGroundPoint = point;
             _hasGroundPoint = true;
-            _lastDrawTime = Time.time;
+            _lastDrawTime = now;
         }
+
+        private static Vector2 Planar(Vector3 delta) => new(delta.x, delta.z);
 
         private bool TryGetGroundPoint(out Vector3 point)
         {
             point = default;
-            if (_movement != null && (!_movement.isActiveAndEnabled || !_movement.Grounded)) return false;
-            if (_movement == null && _controller != null && (!_controller.enabled || !_controller.isGrounded)) return false;
+            if (_movement != null && !_movement.Grounded) return false;
+            if (_movement == null && _controller != null && !_controller.isGrounded) return false;
 
             Vector3 basePosition = groundProbe != null ? groundProbe.position : transform.position;
             if (groundProbe == null && _controller != null && _controller.enabled)
